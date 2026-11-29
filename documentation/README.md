@@ -27,6 +27,7 @@ This project is a high-performance, multi-threaded **Banking Transaction Process
 | Document | Description | Status |
 |---|---|---|
 | [**ARCHITECTURE_AND_DESIGN.md**](file:///c:/Users/chand/OneDrive/Desktop/banking-transaction-engine/documentation/ARCHITECTURE_AND_DESIGN.md) | **Complete System Architecture, ERD, UML & Design Patterns**<br>• System Reference Architecture (5-tier decoupled pipeline)<br>• Entity-Relationship Diagram (ERD) with 5 normalized tables & constraints<br>• UML Class Diagram (Pure Java records, DAOs, Services, Strategies)<br>• Design Patterns Applied (Singleton, DAO, Pessimistic Locking, Deterministic Order, Value Object) | **Active Baseline** |
+| [**SAMPLE_STRUCTURED_LOGS.md**](file:///c:/Users/chand/OneDrive/Desktop/banking-transaction-engine/documentation/SAMPLE_STRUCTURED_LOGS.md) | **Sample Structured Logs & SLF4J MDC Specification**<br>• Full MDC token mapping (txId, account, op, result, duration, errorCategory)<br>• Log samples for SUCCESS, FAILED (rollback), REJECTED (duplicates, validation)<br>• Multi-threaded concurrency traces and security guidelines | **Active Deliverable** |
 
 ---
 
@@ -104,6 +105,7 @@ banking-transaction-engine/
 │   │           ├── EnvLoaderTest.java                        # Environment loader tests (1 test)
 │   │           ├── ExceptionHierarchyTest.java               # Exception hierarchy tests (1 test)
 │   │           ├── MandatoryConcurrencyTest.java             # Concurrency proof & 20-thread tests (3 tests)
+│   │           ├── StructuredLoggingTest.java                # SLF4J MDC structured logging & security tests (6 tests)
 │   │           └── TransactionDtoTest.java                   # DTO record tests (2 tests)
 │   ├── .env                                                  # Ignored active secrets
 │   ├── .env.example                                          # Environment template
@@ -112,7 +114,8 @@ banking-transaction-engine/
 │   └── pom.xml                                               # Pure Java Maven dependencies
 └── documentation/
     ├── README.md                                             # Project setup, constraints & package catalog
-    └── ARCHITECTURE_AND_DESIGN.md                           # System Architecture, ERD, UML & Patterns
+    ├── ARCHITECTURE_AND_DESIGN.md                           # System Architecture, ERD, UML & Patterns
+    └── SAMPLE_STRUCTURED_LOGS.md                            # Sample structured logs (SLF4J MDC)
 ```
 
 ---
@@ -121,7 +124,7 @@ banking-transaction-engine/
 
 * **Phase 1 (Days 1–3) [Completed]:** Requirements decomposition, 5-table normalized schema, Core Java architecture without Spring Boot, domain models, immutable records, custom exceptions, DAO contracts, `.env` integration, and HikariCP connection pool setup.
 * **Phase 2 (Days 4–7) [Completed]:** Customer & Account models, plain JDBC DAO implementations, core money movement (Deposit, Withdraw, Transfer), row-level pessimistic locking (`SELECT ... FOR UPDATE`), and deterministic lock ordering.
-* **Phase 3 (Days 8–11) [Completed Today]:**
+* **Phase 3 (Days 8–11) [Completed]:**
   1. **Thread Lifecycle & Naming:** Implemented `CustomThreadFactory` to assign identifiable names (`txn-worker-1`, `txn-worker-2`) propagated into SLF4J MDC and `TRANSACTION_AUDIT`.
   2. **Bounded Execution Layer:** Implemented `ConcurrentTransactionProcessor` wrapping `ThreadPoolExecutor` with a bounded queue (`ArrayBlockingQueue`) and `CallerRunsPolicy` backpressure.
   3. **Callable & Future Submission:** Created `TransactionTask` implementing `Callable<TransactionResult>` and exposed `submit(Callable)`, `submitCallable(TransactionRequest)`, and `invokeAll(List<Callable>)` returning typed `Future` instances.
@@ -133,4 +136,9 @@ banking-transaction-engine/
   9. **Database Transactions & Rollback Invariance:** Explicit JDBC boundaries (`setAutoCommit(false)`, `commit()`, `rollback()`) guarantee that any monetary failure completely rolls back balance changes while an autonomous connection guarantees the diagnostic is recorded in `failed_transaction`.
   10. **Dual-Tier Idempotency Enforcement:** Combines application-level duplicate detection (`isDuplicate`) with database primary key / unique constraint enforcement (`isDuplicateKeyViolation`), verified under concurrent load where 10 threads submit the same ID with exactly one balance debit.
   11. **Custom Exceptions & Category Mapping:** Complete domain hierarchy rooted in `BankingException` with explicit `ErrorCategory` mapping and status consistency (`REJECTED` vs `FAILED`).
-  12. **Comprehensive Test Suite:** **33 automated tests passing cleanly (`BUILD SUCCESS`)** across 8 test suites.
+* **Phase 4 (Days 12–14) [Completed Today]:**
+  1. **SLF4J + Logback MDC Structured Logging:** Full structured layout configured in `logback.xml` capturing `txId`, `account`, `op`, `thread`, `result`, `duration`, and `errorCategory` across console and daily rolling file appenders (`logs/banking-engine.log`).
+  2. **Security & Confidentiality Guarantees:** Zero logging of sensitive credentials, passwords, or secret tokens. Strict `MDC.clear()` in `finally` blocks eliminates thread-local context leaks across pooled worker threads.
+  3. **Sample Structured Logs Deliverable:** Published [`documentation/SAMPLE_STRUCTURED_LOGS.md`](file:///c:/Users/chand/OneDrive/Desktop/banking-transaction-engine/documentation/SAMPLE_STRUCTURED_LOGS.md) detailing log tokens, outcomes, and concurrency traces.
+  4. **Comprehensive JUnit 5 Test Suite:** Implemented `StructuredLoggingTest` verifying log level selection (`INFO`, `WARN`, `ERROR`), MDC property accuracy, and security rules.
+  5. **Automated Verification:** **39 automated tests passing cleanly (`BUILD SUCCESS`)** across 9 test suites with 0 failures, 0 errors, and 0 skips.

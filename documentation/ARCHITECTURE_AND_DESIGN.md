@@ -259,3 +259,11 @@ All domain errors inherit from the unchecked base `BankingException` and map to 
 | `AccountInactiveException` | `ACCOUNT_INACTIVE` | `REJECTED` | Transaction rejected; inactive account preserved. |
 | `DuplicateTransactionException` | `DUPLICATE_TRANSACTION` | `REJECTED` | Idempotency guard: zero financial impact. |
 | `InvalidTransactionException` | `INVALID_TRANSACTION` / `INVALID_AMOUNT` | `REJECTED` | Validation gate: non-positive amounts or null IDs rejected. |
+
+### 5.4 Observability: Structured Logging with SLF4J MDC (PDF §6.4)
+* **Separation of Concerns:** Business audit state (`TRANSACTION_AUDIT` and `FAILED_TRANSACTION`) is persisted into relational tables for regulatory and financial reporting, while technical execution diagnostics are streamed via SLF4J + Logback for real-time observability.
+* **Contextual Diagnostic Fields (MDC):**
+  Every transaction binds diagnostic context to thread-local storage (`MDC.put()`) containing:
+  `txId`, `account`, `op`, `thread`, `result`, `duration`, and `errorCategory`.
+* **Zero Leakage:** `MDC.clear()` is guaranteed to execute in the `finally` block of `process()`, preventing diagnostic context from leaking across pooled worker threads in `ThreadPoolExecutor`.
+* **Confidentiality Rule:** Credentials, passwords, and sensitive client tokens are never logged.

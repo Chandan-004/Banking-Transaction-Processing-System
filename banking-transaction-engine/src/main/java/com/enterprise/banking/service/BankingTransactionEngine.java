@@ -68,32 +68,39 @@ public class BankingTransactionEngine {
 
         } catch (InvalidTransactionException | AccountNotFoundException | AccountInactiveException ex) {
             long duration = System.currentTimeMillis() - startTime;
+            updateMdcResult(TransactionStatus.REJECTED, duration, ex.getErrorCategory());
             logger.warn("Transaction [{}] REJECTED: {}", request.transactionId(), ex.getMessage());
             recordRejectionOrFailure(request, TransactionStatus.REJECTED, ex.getErrorCategory(), ex.getMessage());
             return TransactionResult.rejected(request.transactionId(), ex.getMessage());
 
         } catch (InsufficientBalanceException ex) {
             long duration = System.currentTimeMillis() - startTime;
+            updateMdcResult(TransactionStatus.FAILED, duration, ex.getErrorCategory());
             logger.warn("Transaction [{}] FAILED: {}", request.transactionId(), ex.getMessage());
             recordRejectionOrFailure(request, TransactionStatus.FAILED, ex.getErrorCategory(), ex.getMessage());
             return TransactionResult.failed(request.transactionId(), ex.getMessage(), duration);
 
         } catch (DuplicateTransactionException ex) {
+            long duration = System.currentTimeMillis() - startTime;
+            updateMdcResult(TransactionStatus.REJECTED, duration, ErrorCategory.DUPLICATE_TRANSACTION);
             logger.warn("Transaction [{}] DUPLICATE DETECTED: {}", request.transactionId(), ex.getMessage());
             return TransactionResult.rejected(request.transactionId(), ex.getMessage());
 
         } catch (SQLException ex) {
             long duration = System.currentTimeMillis() - startTime;
             if (isDuplicateKeyViolation(ex)) {
+                updateMdcResult(TransactionStatus.REJECTED, duration, ErrorCategory.DUPLICATE_TRANSACTION);
                 logger.warn("Transaction [{}] DB UNIQUE CONSTRAINT DUPLICATE DETECTED: {}", request.transactionId(), ex.getMessage());
                 return TransactionResult.rejected(request.transactionId(), "Duplicate transaction ID (database constraint violation): " + request.transactionId());
             }
+            updateMdcResult(TransactionStatus.FAILED, duration, ErrorCategory.SYSTEM_ERROR);
             logger.error("Transaction [{}] SQL ERROR: {}", request.transactionId(), ex.getMessage(), ex);
             recordRejectionOrFailure(request, TransactionStatus.FAILED, ErrorCategory.SYSTEM_ERROR, ex.getMessage());
             return TransactionResult.failed(request.transactionId(), "Database error: " + ex.getMessage(), duration);
 
         } catch (Exception ex) {
             long duration = System.currentTimeMillis() - startTime;
+            updateMdcResult(TransactionStatus.FAILED, duration, ErrorCategory.SYSTEM_ERROR);
             logger.error("Transaction [{}] SYSTEM ERROR: {}", request.transactionId(), ex.getMessage(), ex);
             recordRejectionOrFailure(request, TransactionStatus.FAILED, ErrorCategory.SYSTEM_ERROR, ex.getMessage());
             return TransactionResult.failed(request.transactionId(), "System error: " + ex.getMessage(), duration);
@@ -156,6 +163,7 @@ public class BankingTransactionEngine {
 
                 // Step 6: Commit transaction
                 conn.commit();
+                updateMdcResult(TransactionStatus.SUCCESS, result.durationMs(), null);
                 logger.info("Transaction [{}] committed successfully in {} ms", request.transactionId(), result.durationMs());
                 return result;
 
@@ -356,9 +364,21 @@ public class BankingTransactionEngine {
     }
 
     private void setupMdc(TransactionRequest req) {
-        MDC.put("txId", req.transactionId());
+        MDC.put("txId", req.transactionId() != null ? req.transactionId() : "NONE");
+        String accountId = req.sourceAccount() != null ? req.sourceAccount() :
+                (req.destinationAccount() != null ? req.destinationAccount() : "NONE");
+        MDC.put("account", accountId);
         MDC.put("op", req.type() != null ? req.type().name() : "UNKNOWN");
         MDC.put("thread", Thread.currentThread().getName());
+        MDC.put("result", "PENDING");
+        MDC.put("duration", "0");
+        MDC.put("errorCategory", "NONE");
+    }
+
+    private void updateMdcResult(TransactionStatus status, long durationMs, ErrorCategory category) {
+        MDC.put("result", status != null ? status.name() : "UNKNOWN");
+        MDC.put("duration", String.valueOf(durationMs));
+        MDC.put("errorCategory", category != null ? category.name() : "NONE");
     }
 
     private boolean isDuplicateKeyViolation(SQLException ex) {

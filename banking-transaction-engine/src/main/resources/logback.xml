@@ -1,11 +1,25 @@
 <configuration scan="true">
+    <!-- Structured Console Logging with SLF4J MDC Pattern -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} [txId=%X{txId:-NONE} account=%X{account:-NONE} op=%X{op:-NONE} result=%X{result:-NONE} duration=%X{duration:-0}ms errorCategory=%X{errorCategory:-NONE}] - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Structured Rolling File Appender for Execution and Audit Trails -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/banking-engine.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>logs/banking-engine-%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} [txId=%X{txId:-NONE} account=%X{account:-NONE} op=%X{op:-NONE} result=%X{result:-NONE} duration=%X{duration:-0}ms errorCategory=%X{errorCategory:-NONE}] - %msg%n</pattern>
         </encoder>
     </appender>
 
     <root level="INFO">
         <appender-ref ref="CONSOLE" />
+        <appender-ref ref="FILE" />
     </root>
 </configuration>

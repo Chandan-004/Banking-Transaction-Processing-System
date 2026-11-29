@@ -10,3 +10,7 @@
 
 # Build artifacts
 **/target/
+
+# Runtime logs
+logs/
+*.log
