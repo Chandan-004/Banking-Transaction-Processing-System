@@ -87,6 +87,17 @@ public class DatabaseConnectionManager {
         return new DatabaseConnectionManager(new HikariDataSource(config));
     }
 
+    public static DatabaseConnectionManager createEmbeddedInMemory() {
+        String url = "jdbc:h2:mem:banking_db;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1";
+        return createForTest(url, "sa", "");
+    }
+
+    public static void setInstance(DatabaseConnectionManager customInstance) {
+        synchronized (DatabaseConnectionManager.class) {
+            instance = customInstance;
+        }
+    }
+
     public Connection getConnection() throws SQLException {
         return dataSource.getConnection();
     }
