@@ -88,7 +88,7 @@ public class BankingTransactionEngine {
 
         } catch (SQLException ex) {
             long duration = System.currentTimeMillis() - startTime;
-            if (isDuplicateKeyViolation(ex)) {
+            if (isDuplicateTransactionViolation(ex, request.transactionId())) {
                 updateMdcResult(TransactionStatus.REJECTED, duration, ErrorCategory.DUPLICATE_TRANSACTION);
                 logger.warn("Transaction [{}] DB UNIQUE CONSTRAINT DUPLICATE DETECTED: {}", request.transactionId(), ex.getMessage());
                 return TransactionResult.rejected(request.transactionId(), "Duplicate transaction ID (database constraint violation): " + request.transactionId());
@@ -163,8 +163,9 @@ public class BankingTransactionEngine {
 
                 // Step 6: Commit transaction
                 conn.commit();
-                updateMdcResult(TransactionStatus.SUCCESS, result.durationMs(), null);
-                logger.info("Transaction [{}] committed successfully in {} ms", request.transactionId(), result.durationMs());
+                long totalDuration = System.currentTimeMillis() - startTime;
+                updateMdcResult(TransactionStatus.SUCCESS, totalDuration, null);
+                logger.info("Transaction [{}] committed successfully in {} ms", request.transactionId(), totalDuration);
                 return result;
 
             } catch (Exception ex) {
@@ -341,12 +342,32 @@ public class BankingTransactionEngine {
     }
 
     private void recordRejectionOrFailure(TransactionRequest req, TransactionStatus status, ErrorCategory category, String reason) {
+        if (req.transactionId() == null || req.transactionId().isBlank() || req.type() == null) {
+            return;
+        }
+        if (req.amount() == null || req.amount().compareTo(BigDecimal.ZERO) <= 0) {
+            // Schema enforces CHECK (amount > 0.00) on transaction table; skip DB insert for invalid non-positive amounts
+            return;
+        }
+
         try (Connection conn = connectionManager.getConnection()) {
             // Record in transaction table if not already present
             if (!transactionDAO.isDuplicate(conn, req.transactionId())) {
+                String safeSource = req.sourceAccount();
+                String safeDest = req.destinationAccount();
+
+                if (category == ErrorCategory.ACCOUNT_NOT_FOUND) {
+                    if (safeSource != null && accountDAO.findById(conn, safeSource).isEmpty()) {
+                        safeSource = null;
+                    }
+                    if (safeDest != null && accountDAO.findById(conn, safeDest).isEmpty()) {
+                        safeDest = null;
+                    }
+                }
+
                 TransactionRecord record = new TransactionRecord(
-                        req.transactionId(), req.sourceAccount(), req.destinationAccount(),
-                        req.type(), req.amount() != null ? req.amount() : BigDecimal.ZERO,
+                        req.transactionId(), safeSource, safeDest,
+                        req.type(), req.amount(),
                         status, LocalDateTime.now()
                 );
                 transactionDAO.saveTransaction(conn, record);
@@ -359,7 +380,7 @@ public class BankingTransactionEngine {
             transactionDAO.saveFailure(conn, failure);
 
         } catch (Exception e) {
-            logger.error("Failed to persist failure diagnostic for transaction [{}]: {}", req.transactionId(), e.getMessage());
+            logger.warn("Could not persist failure diagnostic for transaction [{}]: {}", req.transactionId(), e.getMessage());
         }
     }
 
@@ -381,10 +402,25 @@ public class BankingTransactionEngine {
         MDC.put("errorCategory", category != null ? category.name() : "NONE");
     }
 
-    private boolean isDuplicateKeyViolation(SQLException ex) {
+    private boolean isDuplicateTransactionViolation(SQLException ex, String txId) {
         String sqlState = ex.getSQLState();
         int errorCode = ex.getErrorCode();
-        return (sqlState != null && (sqlState.startsWith("23") || "23505".equals(sqlState) || "23000".equals(sqlState)))
+        boolean isUniqueViolation = (sqlState != null && ("23505".equals(sqlState) || "23000".equals(sqlState)))
                 || errorCode == 1062;
+        if (!isUniqueViolation) {
+            return false;
+        }
+
+        String msg = ex.getMessage() != null ? ex.getMessage().toLowerCase() : "";
+        if (msg.contains("transaction_audit") || msg.contains("failed_transaction") || msg.contains("audit_id")) {
+            return false;
+        }
+
+        // Confirm via lookup so non-transaction constraint errors are never misclassified
+        try (Connection conn = connectionManager.getConnection()) {
+            return transactionDAO.isDuplicate(conn, txId);
+        } catch (SQLException ignored) {
+            return msg.contains("transaction");
+        }
     }
 }

@@ -153,9 +153,8 @@ class MandatoryConcurrencyTest {
                 return engine.process(reqB);
             };
 
-            ExecutorService executor = Executors.newFixedThreadPool(workers);
-            Future<TransactionResult> futureA = executor.submit(taskA);
-            Future<TransactionResult> futureB = executor.submit(taskB);
+            Future<TransactionResult> futureA = processor.submit(taskA);
+            Future<TransactionResult> futureB = processor.submit(taskB);
 
             // Wait until both threads are primed, then release both at the exact same microsecond
             readyLatch.await(5, TimeUnit.SECONDS);
@@ -163,7 +162,6 @@ class MandatoryConcurrencyTest {
 
             TransactionResult resultA = futureA.get(10, TimeUnit.SECONDS);
             TransactionResult resultB = futureB.get(10, TimeUnit.SECONDS);
-            executor.shutdown();
 
             int successCount = 0;
             int failedCount = 0;

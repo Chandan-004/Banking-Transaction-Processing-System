@@ -38,6 +38,10 @@ public class DatabaseConnectionManager {
                 props.getProperty("db.pool.minimum-idle", "5")));
         long connTimeout = Long.parseLong(EnvLoader.get("DB_POOL_TIMEOUT",
                 props.getProperty("db.pool.connection-timeout", "30000")));
+        long idleTimeout = Long.parseLong(EnvLoader.get("DB_POOL_IDLE_TIMEOUT",
+                props.getProperty("db.pool.idle-timeout", "600000")));
+        long maxLifetime = Long.parseLong(EnvLoader.get("DB_POOL_MAX_LIFETIME",
+                props.getProperty("db.pool.max-lifetime", "1800000")));
 
         HikariConfig config = new HikariConfig();
         config.setJdbcUrl(jdbcUrl);
@@ -47,6 +51,8 @@ public class DatabaseConnectionManager {
         config.setMaximumPoolSize(maxPoolSize);
         config.setMinimumIdle(minIdle);
         config.setConnectionTimeout(connTimeout);
+        config.setIdleTimeout(idleTimeout);
+        config.setMaxLifetime(maxLifetime);
         config.setPoolName("BankingTransactionEnginePool");
 
         // Prevents failure on initial instantiation if DB is starting up
@@ -55,6 +61,7 @@ public class DatabaseConnectionManager {
         config.addDataSourceProperty("cachePrepStmts", "true");
         config.addDataSourceProperty("prepStmtCacheSize", "250");
         config.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
+        config.addDataSourceProperty("useServerPrepStmts", "true");
 
         this.dataSource = new HikariDataSource(config);
         logger.info("Initialized HikariCP connection pool [url={}, poolSize={}]", jdbcUrl, maxPoolSize);
@@ -81,9 +88,13 @@ public class DatabaseConnectionManager {
         config.setJdbcUrl(jdbcUrl);
         config.setUsername(username);
         config.setPassword(password);
-        config.setMaximumPoolSize(10);
-        config.setMinimumIdle(2);
+        // Size test pool >= 25 to avoid pool starvation on 20-worker concurrency tests
+        config.setMaximumPoolSize(25);
+        config.setMinimumIdle(5);
         config.setPoolName("BankingEngineTestPool");
+        config.addDataSourceProperty("cachePrepStmts", "true");
+        config.addDataSourceProperty("prepStmtCacheSize", "250");
+        config.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
         return new DatabaseConnectionManager(new HikariDataSource(config));
     }
 

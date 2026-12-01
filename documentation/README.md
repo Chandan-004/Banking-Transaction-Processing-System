@@ -128,7 +128,7 @@ banking-transaction-engine/
   1. **Thread Lifecycle & Naming:** Implemented `CustomThreadFactory` to assign identifiable names (`txn-worker-1`, `txn-worker-2`) propagated into SLF4J MDC and `TRANSACTION_AUDIT`.
   2. **Bounded Execution Layer:** Implemented `ConcurrentTransactionProcessor` wrapping `ThreadPoolExecutor` with a bounded queue (`ArrayBlockingQueue`) and `CallerRunsPolicy` backpressure.
   3. **Callable & Future Submission:** Created `TransactionTask` implementing `Callable<TransactionResult>` and exposed `submit(Callable)`, `submitCallable(TransactionRequest)`, and `invokeAll(List<Callable>)` returning typed `Future` instances.
-  4. **In-Memory Synchronization & Locking (`AccountLockManager`):** Fine-grained per-account fair `ReentrantLock` stored in `ConcurrentHashMap`. Prevents race conditions before hitting the database.
+  4. **In-Memory Synchronization & Locking (`AccountLockManager`):** Fine-grained per-account non-fair `ReentrantLock` stored in `ConcurrentHashMap`. Prevents race conditions with high throughput before hitting the database.
   5. **Deterministic Dual Locking:** Implemented `executeWithDualLocks(accountA, accountB)` enforcing canonical ordering (`min -> max`) to eliminate circular wait deadlocks on reciprocal transfers.
   6. **Mandatory Concurrency Scenario Test:** Proven that an account with ₹10,000 opening balance subjected to simultaneous ₹7,000 and ₹5,000 withdrawals allows exactly one to succeed and prevents negative balances.
   7. **20-Thread Concurrent Stress Test:** Verified 20 concurrent threads hammering an account with zero balance corruption and zero lost updates.

@@ -48,6 +48,7 @@ public class BankingTransactionEngineApplication {
     private static TransactionDAOImpl transactionDAO;
     private static DatabaseConnectionManager connectionManager;
     private static ConcurrentTransactionProcessor concurrencyProcessor;
+    private static HttpServer httpServer;
 
     public static void main(String[] args) {
         logger.info("=================================================================");
@@ -195,16 +196,32 @@ public class BankingTransactionEngineApplication {
     }
 
     private static void startHttpServer() throws IOException {
-        HttpServer server = HttpServer.create(new InetSocketAddress(SERVER_PORT), 0);
+        httpServer = HttpServer.create(new InetSocketAddress(SERVER_PORT), 0);
 
-        server.createContext("/api/status", new StatusHandler());
-        server.createContext("/api/accounts", new AccountsHandler());
-        server.createContext("/api/transactions", new TransactionsHandler());
-        server.createContext("/api/benchmark", new BenchmarkHandler());
-        server.createContext("/api/race", new RaceHandler());
+        httpServer.createContext("/api/status", new StatusHandler());
+        httpServer.createContext("/api/accounts", new AccountsHandler());
+        httpServer.createContext("/api/transactions", new TransactionsHandler());
+        httpServer.createContext("/api/benchmark", new BenchmarkHandler());
+        httpServer.createContext("/api/race", new RaceHandler());
 
-        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-        server.start();
+        httpServer.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        httpServer.start();
+    }
+
+    public static void shutdown() {
+        if (httpServer != null) {
+            httpServer.stop(0);
+            httpServer = null;
+        }
+        if (concurrencyProcessor != null) {
+            concurrencyProcessor.close();
+            concurrencyProcessor = null;
+        }
+        if (connectionManager != null) {
+            connectionManager.close();
+            connectionManager = null;
+            DatabaseConnectionManager.setInstance(null);
+        }
     }
 
     private static void sendJsonResponse(HttpExchange exchange, int statusCode, String json) throws IOException {
@@ -234,16 +251,21 @@ public class BankingTransactionEngineApplication {
                 handleCors(exchange);
                 return;
             }
-            String json = """
+            int activeConnections = 0;
+            if (connectionManager != null && connectionManager.getDataSource() != null
+                    && connectionManager.getDataSource().getHikariPoolMXBean() != null) {
+                activeConnections = connectionManager.getDataSource().getHikariPoolMXBean().getActiveConnections();
+            }
+            String json = String.format(Locale.US, """
                 {
                     "status": "ONLINE",
                     "engine": "BankCore Transaction Processing Engine",
                     "runtime": "Pure Core Java 21 (No Spring Boot)",
                     "pool": "HikariCP",
-                    "activeConnections": 20,
+                    "activeConnections": %d,
                     "isolation": "READ_COMMITTED"
                 }
-            """;
+            """, activeConnections);
             sendJsonResponse(exchange, 200, json);
         }
     }
@@ -330,28 +352,36 @@ public class BankingTransactionEngineApplication {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             Map<String, String> params = parseJson(body);
 
-            int workers = Integer.parseInt(params.getOrDefault("workers", "5"));
-            int count = Integer.parseInt(params.getOrDefault("count", "50"));
+            int workers = Math.max(1, Integer.parseInt(params.getOrDefault("workers", "5")));
+            int count = Math.max(1, Integer.parseInt(params.getOrDefault("count", "50")));
 
             long start = System.currentTimeMillis();
-            List<Callable<TransactionResult>> tasks = new ArrayList<>();
+            List<TransactionRequest> requests = new ArrayList<>(count);
             String[] pool = {"ACC1001", "ACC1002", "ACC1003"};
+            long batchId = System.nanoTime();
 
             for (int i = 0; i < count; i++) {
-                String txId = "TXN-BENCH-" + System.currentTimeMillis() + "-" + i;
+                String txId = "TXN-BENCH-" + batchId + "-" + i;
                 String src = pool[i % pool.length];
                 String tgt = pool[(i + 1) % pool.length];
                 BigDecimal amt = BigDecimal.valueOf(10 + (i % 50));
-                TransactionRequest req = new TransactionRequest(txId, src, tgt, amt, TransactionType.TRANSFER);
-                tasks.add(() -> engine.process(req));
+                requests.add(new TransactionRequest(txId, src, tgt, amt, TransactionType.TRANSFER));
             }
 
             int success = 0;
             int failed = 0;
             try {
-                List<Future<TransactionResult>> futures = concurrencyProcessor.invokeAll(tasks);
-                for (var f : futures) {
-                    if (f.get().isSuccess()) success++;
+                List<TransactionResult> results;
+                if (workers == concurrencyProcessor.getWorkerCount()) {
+                    results = concurrencyProcessor.processBatch(requests);
+                } else {
+                    try (ConcurrentTransactionProcessor tempProcessor =
+                                 new ConcurrentTransactionProcessor(engine, workers, Math.max(100, count))) {
+                        results = tempProcessor.processBatch(requests);
+                    }
+                }
+                for (TransactionResult res : results) {
+                    if (res.isSuccess()) success++;
                     else failed++;
                 }
             } catch (Exception e) {
@@ -359,7 +389,7 @@ public class BankingTransactionEngineApplication {
             }
 
             long duration = System.currentTimeMillis() - start;
-            double sec = Math.max(0.05, duration / 1000.0);
+            double sec = Math.max(0.001, duration / 1000.0);
             int tps = (int) (count / sec);
 
             String json = String.format(Locale.US,

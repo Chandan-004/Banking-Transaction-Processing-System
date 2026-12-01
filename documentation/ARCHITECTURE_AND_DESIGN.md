@@ -200,7 +200,7 @@
 
 * **In-Memory Fine-Grained Locking (`AccountLockManager`):**
   * *Where:* Application synchronization before database interaction.
-  * *Why:* Uses per-account fair `ReentrantLock` instances stored in a `ConcurrentHashMap` to serialize concurrent requests targeting the same account. Completely eliminates race conditions and reduces database lock contention.
+  * *Why:* Uses per-account non-fair `ReentrantLock` instances stored in a `ConcurrentHashMap` to serialize concurrent requests targeting the same account with high throughput. Completely eliminates race conditions and reduces database lock contention.
 
 * **Deterministic Lock Ordering (`min(ID) -> max(ID)`):**
   * *Where:* `AccountLockManager.executeWithDualLocks()` and `BankingTransactionEngine.processTransfer()`.

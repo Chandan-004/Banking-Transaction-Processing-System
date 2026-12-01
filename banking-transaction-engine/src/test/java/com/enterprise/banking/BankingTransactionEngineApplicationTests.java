@@ -13,6 +13,10 @@ class BankingTransactionEngineApplicationTests {
     @Test
     @DisplayName("Verify Core Java application main method executes cleanly")
     void mainMethodStartsWithoutException() {
-        assertDoesNotThrow(() -> BankingTransactionEngineApplication.main(new String[]{}));
+        try {
+            assertDoesNotThrow(() -> BankingTransactionEngineApplication.main(new String[]{}));
+        } finally {
+            BankingTransactionEngineApplication.shutdown();
+        }
     }
 }

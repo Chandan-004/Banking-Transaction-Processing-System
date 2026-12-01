@@ -115,8 +115,6 @@ public class ConcurrentTransactionProcessor implements AutoCloseable {
             futures.add(submit(request));
         }
 
-        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-
         List<TransactionResult> results = new ArrayList<>(futures.size());
         for (CompletableFuture<TransactionResult> future : futures) {
             results.add(future.join());
