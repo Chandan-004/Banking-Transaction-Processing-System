@@ -496,17 +496,21 @@
           <div>
             <label for="bench-batch" class="block text-[10px] font-mono text-slate-500 mb-1">TRANSACTION BATCH</label>
             <select id="bench-batch" class="text-xs font-mono bank-input py-1 px-2.5">
-              <option value="50">50 Transactions</option>
-              <option value="100" selected>100 Transactions</option>
-              <option value="250">250 Transactions</option>
-              <option value="500">500 Transactions</option>
+              <option value="100">100 Transactions</option>
+              <option value="1000">1,000 Transactions</option>
+              <option value="10000">10,000 Transactions</option>
+              <option value="50000" selected>50,000 Transactions</option>
             </select>
           </div>
 
-          <div class="pt-4">
+          <div class="pt-4 flex flex-wrap items-center gap-2">
             <button type="button" id="btn-run-benchmark" class="btn-tactile btn-tactile-primary text-xs py-1.5 px-4 font-semibold">
               <i data-lucide="zap" class="w-3.5 h-3.5 text-emerald-400"></i>
               <span>Start Benchmark</span>
+            </button>
+            <button type="button" id="btn-run-suite" class="btn-tactile btn-tactile-neutral text-xs py-1.5 px-3.5 font-semibold">
+              <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-slate-700"></i>
+              <span>Run 1/5/10/20 Thread Suite</span>
             </button>
           </div>
         </div>
@@ -523,6 +527,28 @@
         </div>
       </div>
 
+      <!-- 1 / 5 / 10 / 20 Thread Scaling Comparison Table -->
+      <div id="suite-results-container" class="hidden space-y-2 pt-2">
+        <div class="text-[11px] font-mono text-slate-500 font-semibold">THROUGHPUT SCALING COMPARISON (1, 5, 10, 20 WORKER THREADS)</div>
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[10px] font-mono text-slate-500 bg-slate-50">
+                <th class="py-2 px-3">THREADS</th>
+                <th class="py-2 px-3">TOTAL TXNS</th>
+                <th class="py-2 px-3">SUCCESS</th>
+                <th class="py-2 px-3">TIME (MS)</th>
+                <th class="py-2 px-3">THROUGHPUT (TPS)</th>
+                <th class="py-2 px-3">AVG / P95 LATENCY</th>
+                <th class="py-2 px-3 text-center">BALANCE INVARIANT</th>
+              </tr>
+            </thead>
+            <tbody id="suite-results-tbody" class="divide-y divide-slate-100 text-xs font-mono">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Worker Thread Slots Grid -->
       <div>
         <div class="text-[11px] font-mono text-slate-500 mb-2.5">ACTIVE WORKER THREAD NODES (CustomThreadFactory: txn-worker-n)</div>
@@ -531,6 +557,44 @@
         </div>
       </div>
 
+    </section>
+
+    <!-- Section 5B: SQL Query Optimization & EXPLAIN Plan Inspector -->
+    <section id="sql-optimization" class="bank-card p-6 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">
+        <div>
+          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-500 font-semibold">PLAIN JDBC & INDEX TUNING</span>
+          <h2 class="text-base font-bold text-slate-900">SQL Query Optimization & EXPLAIN Analyzer</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Compares unoptimized OR scan against UNION ALL index-backed range scans across composite indexes.
+          </p>
+        </div>
+        <button type="button" id="btn-inspect-sql" class="btn-tactile btn-tactile-neutral text-xs py-1.5 px-3.5 shrink-0 font-semibold">
+          <i data-lucide="database" class="w-3.5 h-3.5 text-slate-700"></i>
+          <span>Inspect EXPLAIN & Timings</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+          <div class="font-mono text-[10px] text-slate-500">UNOPTIMIZED (OR PREDICATE)</div>
+          <div id="sql-unopt-ms" class="text-lg font-bold font-mono text-rose-700 mt-1">Pending run</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Full scan across source/dest columns</div>
+        </div>
+        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+          <div class="font-mono text-[10px] text-slate-500">OPTIMIZED (UNION ALL + INDEX)</div>
+          <div id="sql-opt-ms" class="text-lg font-bold font-mono text-emerald-700 mt-1">Pending run</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Uses idx_txn_source_created & idx_txn_dest_created</div>
+        </div>
+        <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+          <div class="font-mono text-[10px] text-slate-500">ACTIVE COMPOSITE INDEXES</div>
+          <div class="text-lg font-bold font-mono text-slate-900 mt-1">10 Indexes</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">PreparedStatement cache + HikariCP 25</div>
+        </div>
+      </div>
+
+      <div id="sql-explain-output" class="hidden p-3.5 rounded-lg bg-slate-950 text-slate-200 font-mono text-[11px] space-y-1 overflow-x-auto border border-slate-800">
+      </div>
     </section>
 
     <!-- Section 6: Real-time SLF4J MDC Log Stream -->

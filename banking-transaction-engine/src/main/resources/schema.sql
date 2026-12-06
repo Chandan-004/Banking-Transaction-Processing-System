@@ -68,8 +68,14 @@ CREATE TABLE IF NOT EXISTS failed_transaction (
     CONSTRAINT fk_failure_transaction FOREIGN KEY (transaction_id) REFERENCES transaction(transaction_id)
 ) ENGINE=InnoDB;
 
--- Performance Indexes
+-- Performance & Covering Indexes for Query Optimization
 CREATE INDEX idx_account_customer ON account(customer_id);
+CREATE INDEX idx_account_status_balance ON account(status, balance);
 CREATE INDEX idx_txn_source_created ON transaction(source_account_id, created_at DESC);
 CREATE INDEX idx_txn_dest_created ON transaction(destination_account_id, created_at DESC);
-CREATE INDEX idx_failed_txn_category ON failed_transaction(error_category);
+CREATE INDEX idx_txn_status_created ON transaction(status, created_at DESC);
+CREATE INDEX idx_txn_type_created ON transaction(transaction_type, created_at DESC);
+CREATE INDEX idx_audit_txid ON transaction_audit(transaction_id);
+CREATE INDEX idx_audit_thread_time ON transaction_audit(execution_thread, audited_at DESC);
+CREATE INDEX idx_failed_txn_txid ON failed_transaction(transaction_id);
+CREATE INDEX idx_failed_txn_category ON failed_transaction(error_category, failed_at DESC);

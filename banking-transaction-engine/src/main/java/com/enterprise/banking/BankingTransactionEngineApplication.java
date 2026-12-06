@@ -1,9 +1,14 @@
 package com.enterprise.banking;
 
+import com.enterprise.banking.benchmark.BenchmarkMetrics;
+import com.enterprise.banking.benchmark.ThroughputBenchmarkRunner;
+import com.enterprise.banking.benchmark.TransactionWorkloadGenerator;
 import com.enterprise.banking.concurrency.ConcurrentTransactionProcessor;
 import com.enterprise.banking.config.DatabaseConnectionManager;
+import com.enterprise.banking.dao.ReportingDAO;
 import com.enterprise.banking.dao.impl.AccountDAOImpl;
 import com.enterprise.banking.dao.impl.CustomerDAOImpl;
+import com.enterprise.banking.dao.impl.ReportingDAOImpl;
 import com.enterprise.banking.dao.impl.TransactionDAOImpl;
 import com.enterprise.banking.dto.TransactionRequest;
 import com.enterprise.banking.dto.TransactionResult;
@@ -46,6 +51,7 @@ public class BankingTransactionEngineApplication {
     private static AccountDAOImpl accountDAO;
     private static CustomerDAOImpl customerDAO;
     private static TransactionDAOImpl transactionDAO;
+    private static ReportingDAOImpl reportingDAO;
     private static DatabaseConnectionManager connectionManager;
     private static ConcurrentTransactionProcessor concurrencyProcessor;
     private static HttpServer httpServer;
@@ -61,7 +67,7 @@ public class BankingTransactionEngineApplication {
             initEngine();
             startHttpServer();
             logger.info("Engine HTTP REST Server listening on port {}", SERVER_PORT);
-            logger.info("API Endpoints available: /api/status, /api/accounts, /api/transactions, /api/benchmark, /api/race");
+            logger.info("API Endpoints available: /api/status, /api/accounts, /api/transactions, /api/benchmark, /api/race, /api/sql-optimization");
         } catch (Exception e) {
             logger.error("Failed to start Banking Transaction Engine", e);
         }
@@ -149,6 +155,18 @@ public class BankingTransactionEngineApplication {
                 );
             """);
 
+            // Create optimized performance indexes idempotently
+            createIndexIfNotExists(stmt, "CREATE INDEX IF NOT EXISTS idx_account_customer ON account(customer_id)");
+            createIndexIfNotExists(stmt, "CREATE INDEX IF NOT EXISTS idx_account_status_balance ON account(status, balance)");
+            createIndexIfNotExists(stmt, "CREATE INDEX IF NOT EXISTS idx_txn_source_created ON transaction(source_account_id, created_at DESC)");
+            createIndexIfNotExists(stmt, "CREATE INDEX IF NOT EXISTS idx_txn_dest_created ON transaction(destination_account_id, created_at DESC)");
+            createIndexIfNotExists(stmt, "CREATE INDEX IF NOT EXISTS idx_txn_status_created ON transaction(status, created_at DESC)");
+            createIndexIfNotExists(stmt, "CREATE INDEX IF NOT EXISTS idx_txn_type_created ON transaction(transaction_type, created_at DESC)");
+            createIndexIfNotExists(stmt, "CREATE INDEX IF NOT EXISTS idx_audit_txid ON transaction_audit(transaction_id)");
+            createIndexIfNotExists(stmt, "CREATE INDEX IF NOT EXISTS idx_audit_thread_time ON transaction_audit(execution_thread, audited_at DESC)");
+            createIndexIfNotExists(stmt, "CREATE INDEX IF NOT EXISTS idx_failed_txn_txid ON failed_transaction(transaction_id)");
+            createIndexIfNotExists(stmt, "CREATE INDEX IF NOT EXISTS idx_failed_txn_category ON failed_transaction(error_category, failed_at DESC)");
+
             // Seed Customers and Accounts if empty
             var rs = stmt.executeQuery("SELECT COUNT(*) FROM account");
             if (rs.next() && rs.getInt(1) == 0) {
@@ -186,10 +204,19 @@ public class BankingTransactionEngineApplication {
         }
     }
 
+    private static void createIndexIfNotExists(Statement stmt, String sql) {
+        try {
+            stmt.execute(sql);
+        } catch (SQLException ignored) {
+            // Index already exists on MySQL engines without IF NOT EXISTS support
+        }
+    }
+
     private static void initEngine() {
         accountDAO = new AccountDAOImpl();
         customerDAO = new CustomerDAOImpl();
         transactionDAO = new TransactionDAOImpl();
+        reportingDAO = new ReportingDAOImpl();
         engine = new BankingTransactionEngine(accountDAO, transactionDAO, connectionManager);
         concurrencyProcessor = new ConcurrentTransactionProcessor(engine, 10, 500);
         logger.info("Initialized BankingTransactionEngine and Bounded Concurrency Processor.");
@@ -203,6 +230,7 @@ public class BankingTransactionEngineApplication {
         httpServer.createContext("/api/transactions", new TransactionsHandler());
         httpServer.createContext("/api/benchmark", new BenchmarkHandler());
         httpServer.createContext("/api/race", new RaceHandler());
+        httpServer.createContext("/api/sql-optimization", new SqlOptimizationHandler());
 
         httpServer.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         httpServer.start();
@@ -354,49 +382,98 @@ public class BankingTransactionEngineApplication {
 
             int workers = Math.max(1, Integer.parseInt(params.getOrDefault("workers", "5")));
             int count = Math.max(1, Integer.parseInt(params.getOrDefault("count", "50")));
+            String mode = params.getOrDefault("mode", "single");
 
-            long start = System.currentTimeMillis();
-            List<TransactionRequest> requests = new ArrayList<>(count);
-            String[] pool = {"ACC1001", "ACC1002", "ACC1003"};
-            long batchId = System.nanoTime();
+            List<String> pool = List.of("ACC1001", "ACC1002", "ACC1003");
+            ThroughputBenchmarkRunner runner = new ThroughputBenchmarkRunner(engine, connectionManager);
 
-            for (int i = 0; i < count; i++) {
-                String txId = "TXN-BENCH-" + batchId + "-" + i;
-                String src = pool[i % pool.length];
-                String tgt = pool[(i + 1) % pool.length];
-                BigDecimal amt = BigDecimal.valueOf(10 + (i % 50));
-                requests.add(new TransactionRequest(txId, src, tgt, amt, TransactionType.TRANSFER));
-            }
-
-            int success = 0;
-            int failed = 0;
             try {
-                List<TransactionResult> results;
-                if (workers == concurrencyProcessor.getWorkerCount()) {
-                    results = concurrencyProcessor.processBatch(requests);
-                } else {
-                    try (ConcurrentTransactionProcessor tempProcessor =
-                                 new ConcurrentTransactionProcessor(engine, workers, Math.max(100, count))) {
-                        results = tempProcessor.processBatch(requests);
+                if ("suite".equalsIgnoreCase(mode)) {
+                    List<BenchmarkMetrics> suite = runner.runScalingSuite(
+                            pool, count, ThroughputBenchmarkRunner.DEFAULT_THREAD_TIERS);
+                    List<String> tierJsons = new ArrayList<>();
+                    for (BenchmarkMetrics m : suite) {
+                        tierJsons.add(String.format(Locale.US,
+                                "{\"threads\":%d,\"total\":%d,\"success\":%d,\"failed\":%d,\"rejected\":%d," +
+                                "\"durationMs\":%d,\"tps\":%.2f,\"avgLatencyMs\":%.3f,\"p95LatencyMs\":%.3f," +
+                                "\"p99LatencyMs\":%.3f,\"invariantVerified\":%b}",
+                                m.threadCount(), m.totalTransactions(), m.successCount(), m.failedCount(),
+                                m.rejectedCount(), m.totalDurationMs(), m.throughputTps(),
+                                m.avgLatencyMs(), m.p95LatencyMs(), m.p99LatencyMs(), m.balanceInvariantVerified()));
                     }
+                    sendJsonResponse(exchange, 200, "{\"mode\":\"suite\",\"tiers\":[" + String.join(",", tierJsons) + "]}");
+                    return;
                 }
-                for (TransactionResult res : results) {
-                    if (res.isSuccess()) success++;
-                    else failed++;
-                }
+
+                TransactionWorkloadGenerator generator = new TransactionWorkloadGenerator(pool, System.nanoTime());
+                List<TransactionRequest> workload = generator.generate(count, "TXN-BENCH-" + System.nanoTime());
+                BenchmarkMetrics m = runner.runBenchmark(workload, pool, workers);
+
+                String json = String.format(Locale.US,
+                        "{\"mode\":\"single\",\"threads\":%d,\"total\":%d,\"success\":%d,\"failed\":%d," +
+                        "\"rejected\":%d,\"durationMs\":%d,\"tps\":%.2f,\"avgLatencyMs\":%.3f," +
+                        "\"p95LatencyMs\":%.3f,\"p99LatencyMs\":%.3f,\"invariantVerified\":%b}",
+                        m.threadCount(), m.totalTransactions(), m.successCount(), m.failedCount(),
+                        m.rejectedCount(), m.totalDurationMs(), m.throughputTps(),
+                        m.avgLatencyMs(), m.p95LatencyMs(), m.p99LatencyMs(), m.balanceInvariantVerified());
+
+                sendJsonResponse(exchange, 200, json);
             } catch (Exception e) {
                 logger.error("Benchmark error", e);
+                sendJsonResponse(exchange, 500, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
+            }
+        }
+    }
+
+    static class SqlOptimizationHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                handleCors(exchange);
+                return;
             }
 
-            long duration = System.currentTimeMillis() - start;
-            double sec = Math.max(0.001, duration / 1000.0);
-            int tps = (int) (count / sec);
+            try (Connection conn = connectionManager.getConnection()) {
+                long t0 = System.nanoTime();
+                reportingDAO.getAccountStatementUnoptimized(conn, "ACC1001", 50);
+                double unoptMs = (System.nanoTime() - t0) / 1_000_000.0;
 
-            String json = String.format(Locale.US,
-                    "{\"total\":%d,\"success\":%d,\"failed\":%d,\"durationMs\":%d,\"tps\":%d}",
-                    count, success, failed, duration, tps);
+                long t1 = System.nanoTime();
+                reportingDAO.getAccountStatementOptimized(conn, "ACC1001", 50);
+                double optMs = (System.nanoTime() - t1) / 1_000_000.0;
 
-            sendJsonResponse(exchange, 200, json);
+                List<String> explainLines = reportingDAO.explainQuery(conn,
+                        ReportingDAOImpl.SQL_ACCOUNT_STATEMENT_OPTIMIZED,
+                        "ACC1001", 50, "ACC1001", 50, 50);
+
+                List<ReportingDAO.VolumeSummary> volumeSummary = reportingDAO.getVolumeSummary(conn);
+
+                StringBuilder explainJson = new StringBuilder("[");
+                for (int i = 0; i < explainLines.size(); i++) {
+                    if (i > 0) explainJson.append(",");
+                    explainJson.append("\"").append(escapeJson(explainLines.get(i))).append("\"");
+                }
+                explainJson.append("]");
+
+                StringBuilder volJson = new StringBuilder("[");
+                for (int i = 0; i < volumeSummary.size(); i++) {
+                    ReportingDAO.VolumeSummary v = volumeSummary.get(i);
+                    if (i > 0) volJson.append(",");
+                    volJson.append(String.format(Locale.US,
+                            "{\"type\":\"%s\",\"status\":\"%s\",\"count\":%d,\"amount\":%.2f}",
+                            v.transactionType(), v.status(), v.txCount(), v.totalAmount()));
+                }
+                volJson.append("]");
+
+                String json = String.format(Locale.US,
+                        "{\"unoptimizedOrMs\":%.3f,\"optimizedUnionAllMs\":%.3f,\"explainPlan\":%s,\"volumeSummary\":%s}",
+                        unoptMs, optMs, explainJson, volJson);
+
+                sendJsonResponse(exchange, 200, json);
+            } catch (SQLException e) {
+                logger.error("SQL optimization check failed", e);
+                sendJsonResponse(exchange, 500, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
+            }
         }
     }
 

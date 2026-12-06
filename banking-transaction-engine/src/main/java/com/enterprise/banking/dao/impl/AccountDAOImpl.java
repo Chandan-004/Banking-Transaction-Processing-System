@@ -25,7 +25,7 @@ public class AccountDAOImpl implements AccountDAO {
             "FROM account WHERE account_id = ? FOR UPDATE";
 
     private static final String UPDATE_BALANCE =
-            "UPDATE account SET balance = ?, updated_at = CURRENT_TIMESTAMP WHERE account_id = ?";
+            "UPDATE account SET balance = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE account_id = ?";
 
     private static final String INSERT_ACCOUNT =
             "INSERT INTO account (account_id, customer_id, balance, currency, status, version, created_at, updated_at) " +
