@@ -24,9 +24,9 @@ public record BenchmarkMetrics(
 ) {
     public String toFormattedRow() {
         return String.format(
-                "| %-7d | %-10d | %-8d | %-7d | %-8d | %-10d | %-10.2f | %-8.3f | %-8.3f | %-8.3f | %-9s |",
+                "| %-7d | %-10d | %-8d | %-7d | %-8d | %-10d | %-10.2f | %-8.3f | %-8.3f | %-8.3f | %-8.3f | %-9s |",
                 threadCount, totalTransactions, successCount, failedCount, rejectedCount,
-                totalDurationMs, throughputTps, avgLatencyMs, p50LatencyMs, p95LatencyMs,
+                totalDurationMs, throughputTps, avgLatencyMs, p50LatencyMs, p95LatencyMs, p99LatencyMs,
                 balanceInvariantVerified ? "PASS" : "FAIL"
         );
     }

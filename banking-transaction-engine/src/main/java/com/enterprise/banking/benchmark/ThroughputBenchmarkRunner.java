@@ -239,17 +239,17 @@ public class ThroughputBenchmarkRunner {
             List<String> accountIds = initializeSchemaAndAccounts(cm, customerDAO, accountDAO, 25);
             ThroughputBenchmarkRunner runner = new ThroughputBenchmarkRunner(engine, cm);
 
-            System.out.println("========================================================================================================================");
+            System.out.println("===================================================================================================================================");
             System.out.printf("BANKING ENGINE THROUGHPUT BENCHMARK (%d Transactions per Thread Tier)%n", txCount);
-            System.out.println("========================================================================================================================");
-            System.out.println("| Threads | Total Txns | Success  | Failed  | Rejected | Time (ms)  | TPS        | Avg (ms) | P50 (ms) | P95 (ms) | Invariant |");
-            System.out.println("|---------|------------|----------|---------|----------|------------|------------|----------|----------|----------|-----------|");
+            System.out.println("===================================================================================================================================");
+            System.out.println("| Threads | Total Txns | Success  | Failed  | Rejected | Time (ms)  | TPS        | Avg (ms) | P50 (ms) | P95 (ms) | P99 (ms) | Invariant |");
+            System.out.println("|---------|------------|----------|---------|----------|------------|------------|----------|----------|----------|----------|-----------|");
 
             List<BenchmarkMetrics> metrics = runner.runScalingSuite(accountIds, txCount, DEFAULT_THREAD_TIERS);
             for (BenchmarkMetrics m : metrics) {
                 System.out.println(m.toFormattedRow());
             }
-            System.out.println("========================================================================================================================");
+            System.out.println("===================================================================================================================================");
 
             // SQL Query Optimization Verification on the generated dataset
             try (Connection conn = cm.getConnection()) {
