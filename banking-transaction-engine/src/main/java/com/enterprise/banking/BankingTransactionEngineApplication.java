@@ -67,7 +67,7 @@ public class BankingTransactionEngineApplication {
             initEngine();
             startHttpServer();
             logger.info("Engine HTTP REST Server listening on port {}", SERVER_PORT);
-            logger.info("API Endpoints available: /api/status, /api/accounts, /api/transactions, /api/benchmark, /api/race, /api/sql-optimization");
+            logger.info("API Endpoints available: /api/status, /api/accounts, /api/transactions, /api/benchmark, /api/race, /api/sql-optimization, /api/audit-feed");
         } catch (Exception e) {
             logger.error("Failed to start Banking Transaction Engine", e);
         }
@@ -231,6 +231,7 @@ public class BankingTransactionEngineApplication {
         httpServer.createContext("/api/benchmark", new BenchmarkHandler());
         httpServer.createContext("/api/race", new RaceHandler());
         httpServer.createContext("/api/sql-optimization", new SqlOptimizationHandler());
+        httpServer.createContext("/api/audit-feed", new AuditFeedHandler());
 
         httpServer.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         httpServer.start();
@@ -477,6 +478,63 @@ public class BankingTransactionEngineApplication {
         }
     }
 
+    static class AuditFeedHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                handleCors(exchange);
+                return;
+            }
+
+            try (Connection conn = connectionManager.getConnection()) {
+                List<ReportingDAO.AuditedTransactionView> audits = reportingDAO.getRecentAuditedTransactions(conn, 25);
+                List<ReportingDAO.ThreadStats> threadStats = reportingDAO.getThreadThroughputStats(conn);
+                List<ReportingDAO.FailureSummary> failures = reportingDAO.getFailureCategorySummary(conn);
+
+                StringBuilder auditJson = new StringBuilder("[");
+                for (int i = 0; i < audits.size(); i++) {
+                    ReportingDAO.AuditedTransactionView a = audits.get(i);
+                    if (i > 0) auditJson.append(",");
+                    auditJson.append(String.format(Locale.US,
+                            "{\"transactionId\":\"%s\",\"type\":\"%s\",\"amount\":%.2f,\"thread\":\"%s\"," +
+                            "\"durationMs\":%d,\"sourceBalanceAfter\":%s,\"destinationBalanceAfter\":%s}",
+                            escapeJson(a.transactionId()), a.transactionType(), a.amount(),
+                            escapeJson(a.executionThread()), a.durationMs(),
+                            a.sourceBalanceAfter() != null ? String.format(Locale.US, "%.2f", a.sourceBalanceAfter()) : "null",
+                            a.destinationBalanceAfter() != null ? String.format(Locale.US, "%.2f", a.destinationBalanceAfter()) : "null"));
+                }
+                auditJson.append("]");
+
+                StringBuilder threadJson = new StringBuilder("[");
+                for (int i = 0; i < threadStats.size(); i++) {
+                    ReportingDAO.ThreadStats t = threadStats.get(i);
+                    if (i > 0) threadJson.append(",");
+                    threadJson.append(String.format(Locale.US,
+                            "{\"thread\":\"%s\",\"count\":%d,\"avgMs\":%.3f,\"maxMs\":%d}",
+                            escapeJson(t.executionThread()), t.processedCount(), t.avgDurationMs(), t.maxDurationMs()));
+                }
+                threadJson.append("]");
+
+                StringBuilder failJson = new StringBuilder("[");
+                for (int i = 0; i < failures.size(); i++) {
+                    ReportingDAO.FailureSummary f = failures.get(i);
+                    if (i > 0) failJson.append(",");
+                    failJson.append(String.format(Locale.US,
+                            "{\"category\":\"%s\",\"count\":%d}",
+                            escapeJson(f.errorCategory()), f.failureCount()));
+                }
+                failJson.append("]");
+
+                sendJsonResponse(exchange, 200, String.format(Locale.US,
+                        "{\"audits\":%s,\"threadStats\":%s,\"failures\":%s}",
+                        auditJson, threadJson, failJson));
+            } catch (SQLException e) {
+                logger.error("Failed to fetch audit feed", e);
+                sendJsonResponse(exchange, 500, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
+            }
+        }
+    }
+
     static class RaceHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
@@ -494,22 +552,35 @@ public class BankingTransactionEngineApplication {
             }
 
             ExecutorService pool = Executors.newFixedThreadPool(2);
-            String tx1 = "TXN-CONC-7000";
-            String tx2 = "TXN-CONC-5000";
+            CountDownLatch ready = new CountDownLatch(2);
+            CountDownLatch gate = new CountDownLatch(1);
+            String runTag = String.valueOf(System.nanoTime() % 100000);
+            String tx1 = "TXN-CONC-7000-" + runTag;
+            String tx2 = "TXN-CONC-5000-" + runTag;
 
             TransactionRequest req1 = new TransactionRequest(tx1, "ACC_MANDATORY", null, BigDecimal.valueOf(7000), TransactionType.WITHDRAWAL);
             TransactionRequest req2 = new TransactionRequest(tx2, "ACC_MANDATORY", null, BigDecimal.valueOf(5000), TransactionType.WITHDRAWAL);
 
-            Future<TransactionResult> f1 = pool.submit(() -> engine.process(req1));
-            Future<TransactionResult> f2 = pool.submit(() -> engine.process(req2));
+            Future<TransactionResult> f1 = pool.submit(() -> {
+                ready.countDown();
+                gate.await();
+                return engine.process(req1);
+            });
+            Future<TransactionResult> f2 = pool.submit(() -> {
+                ready.countDown();
+                gate.await();
+                return engine.process(req2);
+            });
 
             TransactionResult r1;
             TransactionResult r2;
             try {
+                ready.await(3, TimeUnit.SECONDS);
+                gate.countDown();
                 r1 = f1.get(5, TimeUnit.SECONDS);
                 r2 = f2.get(5, TimeUnit.SECONDS);
             } catch (Exception e) {
-                sendJsonResponse(exchange, 500, "{\"error\":\"" + e.getMessage() + "\"}");
+                sendJsonResponse(exchange, 500, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
                 return;
             } finally {
                 pool.shutdown();
@@ -523,8 +594,8 @@ public class BankingTransactionEngineApplication {
             }
 
             String json = String.format(Locale.US,
-                    "{\"worker1Status\":\"%s\",\"worker2Status\":\"%s\",\"finalBalance\":%.2f}",
-                    r1.status().name(), r2.status().name(), finalBalance);
+                    "{\"tx1Id\":\"%s\",\"tx2Id\":\"%s\",\"worker1Status\":\"%s\",\"worker2Status\":\"%s\",\"finalBalance\":%.2f}",
+                    tx1, tx2, r1.status().name(), r2.status().name(), finalBalance);
 
             sendJsonResponse(exchange, 200, json);
         }
