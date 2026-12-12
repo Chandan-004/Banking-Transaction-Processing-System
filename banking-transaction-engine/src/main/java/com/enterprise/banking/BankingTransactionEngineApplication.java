@@ -67,7 +67,7 @@ public class BankingTransactionEngineApplication {
             initEngine();
             startHttpServer();
             logger.info("Engine HTTP REST Server listening on port {}", SERVER_PORT);
-            logger.info("API Endpoints available: /api/status, /api/accounts, /api/transactions, /api/benchmark, /api/race, /api/sql-optimization");
+            logger.info("API Endpoints available: /api/status, /api/customers, /api/accounts, /api/transactions, /api/benchmark, /api/race, /api/sql-optimization, /api/reports, /api/audit-feed");
         } catch (Exception e) {
             logger.error("Failed to start Banking Transaction Engine", e);
         }
@@ -226,11 +226,14 @@ public class BankingTransactionEngineApplication {
         httpServer = HttpServer.create(new InetSocketAddress(SERVER_PORT), 0);
 
         httpServer.createContext("/api/status", new StatusHandler());
+        httpServer.createContext("/api/customers", new CustomersHandler());
         httpServer.createContext("/api/accounts", new AccountsHandler());
         httpServer.createContext("/api/transactions", new TransactionsHandler());
         httpServer.createContext("/api/benchmark", new BenchmarkHandler());
         httpServer.createContext("/api/race", new RaceHandler());
         httpServer.createContext("/api/sql-optimization", new SqlOptimizationHandler());
+        httpServer.createContext("/api/reports", new ReportsHandler());
+        httpServer.createContext("/api/audit-feed", new AuditFeedHandler());
 
         httpServer.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         httpServer.start();
@@ -298,6 +301,34 @@ public class BankingTransactionEngineApplication {
         }
     }
 
+    static class CustomersHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                handleCors(exchange);
+                return;
+            }
+
+            String sql = "SELECT customer_id, full_name, email, phone_number FROM customer ORDER BY customer_id";
+            try (Connection conn = connectionManager.getConnection();
+                 Statement stmt = conn.createStatement();
+                 var rs = stmt.executeQuery(sql)) {
+                List<String> list = new ArrayList<>();
+                while (rs.next()) {
+                    list.add(String.format(Locale.US,
+                            "{\"customerId\":\"%s\",\"fullName\":\"%s\",\"email\":\"%s\",\"phoneNumber\":\"%s\"}",
+                            escapeJson(rs.getString("customer_id")),
+                            escapeJson(rs.getString("full_name")),
+                            escapeJson(rs.getString("email")),
+                            escapeJson(rs.getString("phone_number"))));
+                }
+                sendJsonResponse(exchange, 200, "[" + String.join(",", list) + "]");
+            } catch (SQLException e) {
+                sendJsonResponse(exchange, 500, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
+            }
+        }
+    }
+
     static class AccountsHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
@@ -306,24 +337,27 @@ public class BankingTransactionEngineApplication {
                 return;
             }
 
-            try (Connection conn = connectionManager.getConnection()) {
+            String sql = "SELECT a.account_id, a.customer_id, COALESCE(c.full_name, 'Customer') AS full_name, " +
+                    "a.balance, a.currency, a.status, a.version " +
+                    "FROM account a LEFT JOIN customer c ON a.customer_id = c.customer_id ORDER BY a.account_id";
+            try (Connection conn = connectionManager.getConnection();
+                 Statement stmt = conn.createStatement();
+                 var rs = stmt.executeQuery(sql)) {
                 List<String> list = new ArrayList<>();
-                String[] ids = {"ACC1001", "ACC1002", "ACC1003", "ACC_MANDATORY", "ACC9999"};
-                for (String id : ids) {
-                    Optional<Account> accOpt = accountDAO.findById(conn, id);
-                    if (accOpt.isPresent()) {
-                        Account a = accOpt.get();
-                        Optional<Customer> cOpt = customerDAO.findById(conn, a.getCustomerId());
-                        String custName = cOpt.map(Customer::getFullName).orElse("Customer");
-                        list.add(String.format(Locale.US,
-                                "{\"id\":\"%s\",\"customer\":\"%s\",\"balance\":%.2f,\"currency\":\"%s\",\"status\":\"%s\"}",
-                                a.getAccountId(), custName, a.getBalance(), a.getCurrency(), a.getStatus().name()));
-                    }
+                while (rs.next()) {
+                    list.add(String.format(Locale.US,
+                            "{\"id\":\"%s\",\"customerId\":\"%s\",\"customer\":\"%s\",\"balance\":%.2f,\"currency\":\"%s\",\"status\":\"%s\",\"version\":%d}",
+                            escapeJson(rs.getString("account_id")),
+                            escapeJson(rs.getString("customer_id")),
+                            escapeJson(rs.getString("full_name")),
+                            rs.getBigDecimal("balance"),
+                            escapeJson(rs.getString("currency")),
+                            escapeJson(rs.getString("status")),
+                            rs.getLong("version")));
                 }
-                String json = "[" + String.join(",", list) + "]";
-                sendJsonResponse(exchange, 200, json);
+                sendJsonResponse(exchange, 200, "[" + String.join(",", list) + "]");
             } catch (SQLException e) {
-                sendJsonResponse(exchange, 500, "{\"error\":\"" + e.getMessage() + "\"}");
+                sendJsonResponse(exchange, 500, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
             }
         }
     }
@@ -346,9 +380,17 @@ public class BankingTransactionEngineApplication {
 
             String txId = params.getOrDefault("transactionId", "TXN-" + System.currentTimeMillis());
             String src = params.getOrDefault("sourceAccount", "ACC1001");
+            if ("null".equalsIgnoreCase(src)) src = null;
             String tgt = params.get("destinationAccount");
+            if ("null".equalsIgnoreCase(tgt)) tgt = null;
             String typeStr = params.getOrDefault("type", "TRANSFER");
-            BigDecimal amount = new BigDecimal(params.getOrDefault("amount", "100.00"));
+
+            BigDecimal amount;
+            try {
+                amount = new BigDecimal(params.getOrDefault("amount", "0"));
+            } catch (NumberFormatException ex) {
+                amount = BigDecimal.ZERO;
+            }
 
             TransactionType type = TransactionType.valueOf(typeStr.toUpperCase());
             TransactionRequest request = new TransactionRequest(txId, src, tgt, amount, type);
@@ -357,7 +399,7 @@ public class BankingTransactionEngineApplication {
 
             String json = String.format(Locale.US,
                     "{\"transactionId\":\"%s\",\"status\":\"%s\",\"message\":\"%s\",\"durationMs\":%d,\"newSourceBalance\":%s,\"newDestBalance\":%s}",
-                    result.transactionId(),
+                    escapeJson(result.transactionId()),
                     result.status().name(),
                     escapeJson(result.message()),
                     result.durationMs(),
@@ -442,16 +484,28 @@ public class BankingTransactionEngineApplication {
                 reportingDAO.getAccountStatementOptimized(conn, "ACC1001", 50);
                 double optMs = (System.nanoTime() - t1) / 1_000_000.0;
 
-                List<String> explainLines = reportingDAO.explainQuery(conn,
+                List<String> plan1 = reportingDAO.explainQuery(conn,
                         ReportingDAOImpl.SQL_ACCOUNT_STATEMENT_OPTIMIZED,
                         "ACC1001", 50, "ACC1001", 50, 50);
+                List<String> plan2 = reportingDAO.explainQuery(conn,
+                        ReportingDAOImpl.SQL_TOP_ACCOUNTS_BY_VOLUME, 10);
+                List<String> plan3 = reportingDAO.explainQuery(conn,
+                        ReportingDAOImpl.SQL_CUSTOMER_TRANSACTION_HISTORY, "CUST-1", "CUST-1", 50);
+
+                List<String> combinedExplain = new ArrayList<>();
+                combinedExplain.add("--- EXPLAIN 1: Account Statement (UNION ALL + idx_txn_source_created / idx_txn_dest_created) ---");
+                combinedExplain.addAll(plan1);
+                combinedExplain.add("--- EXPLAIN 2: Top 10 Accounts by Volume (UNION ALL + PK Joins) ---");
+                combinedExplain.addAll(plan2);
+                combinedExplain.add("--- EXPLAIN 3: Customer Complete History (idx_account_customer + UNION) ---");
+                combinedExplain.addAll(plan3);
 
                 List<ReportingDAO.VolumeSummary> volumeSummary = reportingDAO.getVolumeSummary(conn);
 
                 StringBuilder explainJson = new StringBuilder("[");
-                for (int i = 0; i < explainLines.size(); i++) {
+                for (int i = 0; i < combinedExplain.size(); i++) {
                     if (i > 0) explainJson.append(",");
-                    explainJson.append("\"").append(escapeJson(explainLines.get(i))).append("\"");
+                    explainJson.append("\"").append(escapeJson(combinedExplain.get(i))).append("\"");
                 }
                 explainJson.append("]");
 
@@ -477,6 +531,153 @@ public class BankingTransactionEngineApplication {
         }
     }
 
+    static class ReportsHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                handleCors(exchange);
+                return;
+            }
+
+            Map<String, String> query = parseQueryParams(exchange.getRequestURI().getRawQuery());
+            long minTxns = 1;
+            try {
+                minTxns = Long.parseLong(query.getOrDefault("minTxns", "1"));
+            } catch (NumberFormatException ignored) {}
+            String customerId = query.getOrDefault("customerId", "CUST-1");
+
+            try (Connection conn = connectionManager.getConnection()) {
+                List<ReportingDAO.AccountVolumeReport> topAccounts = reportingDAO.getTopAccountsByVolume(conn, 10);
+                List<ReportingDAO.FailedReasonGroup> failedByReason = reportingDAO.getFailedTransactionsGroupedByReason(conn);
+                List<ReportingDAO.DailyTypeSummary> dailyByType = reportingDAO.getDailyAmountByType(conn);
+                List<ReportingDAO.AccountVolumeReport> highVolumeAccounts = reportingDAO.getAccountsWithMoreThanNTxns(conn, minTxns);
+                List<com.enterprise.banking.model.TransactionRecord> customerHistory = reportingDAO.getCustomerTransactionHistory(conn, customerId, 50);
+
+                StringBuilder topJson = new StringBuilder("[");
+                for (int i = 0; i < topAccounts.size(); i++) {
+                    var r = topAccounts.get(i);
+                    if (i > 0) topJson.append(",");
+                    topJson.append(String.format(Locale.US,
+                            "{\"accountId\":\"%s\",\"customerName\":\"%s\",\"txCount\":%d,\"totalVolume\":%.2f}",
+                            escapeJson(r.accountId()), escapeJson(r.customerName()), r.txCount(), r.totalVolume()));
+                }
+                topJson.append("]");
+
+                StringBuilder failJson = new StringBuilder("[");
+                for (int i = 0; i < failedByReason.size(); i++) {
+                    var f = failedByReason.get(i);
+                    if (i > 0) failJson.append(",");
+                    failJson.append(String.format(Locale.US,
+                            "{\"errorCategory\":\"%s\",\"failureReason\":\"%s\",\"count\":%d}",
+                            escapeJson(f.errorCategory()), escapeJson(f.failureReason()), f.failureCount()));
+                }
+                failJson.append("]");
+
+                StringBuilder dailyJson = new StringBuilder("[");
+                for (int i = 0; i < dailyByType.size(); i++) {
+                    var d = dailyByType.get(i);
+                    if (i > 0) dailyJson.append(",");
+                    dailyJson.append(String.format(Locale.US,
+                            "{\"date\":\"%s\",\"type\":\"%s\",\"status\":\"%s\",\"count\":%d,\"totalAmount\":%.2f}",
+                            escapeJson(d.txDate()), escapeJson(d.transactionType()), escapeJson(d.status()), d.txCount(), d.totalAmount()));
+                }
+                dailyJson.append("]");
+
+                StringBuilder highVolJson = new StringBuilder("[");
+                for (int i = 0; i < highVolumeAccounts.size(); i++) {
+                    var r = highVolumeAccounts.get(i);
+                    if (i > 0) highVolJson.append(",");
+                    highVolJson.append(String.format(Locale.US,
+                            "{\"accountId\":\"%s\",\"customerName\":\"%s\",\"txCount\":%d,\"totalVolume\":%.2f}",
+                            escapeJson(r.accountId()), escapeJson(r.customerName()), r.txCount(), r.totalVolume()));
+                }
+                highVolJson.append("]");
+
+                StringBuilder custHistJson = new StringBuilder("[");
+                for (int i = 0; i < customerHistory.size(); i++) {
+                    var t = customerHistory.get(i);
+                    if (i > 0) custHistJson.append(",");
+                    custHistJson.append(String.format(Locale.US,
+                            "{\"transactionId\":\"%s\",\"sourceAccount\":\"%s\",\"destinationAccount\":\"%s\",\"type\":\"%s\",\"amount\":%.2f,\"status\":\"%s\",\"createdAt\":\"%s\"}",
+                            escapeJson(t.getTransactionId()),
+                            escapeJson(t.getSourceAccountId()),
+                            escapeJson(t.getDestinationAccountId()),
+                            t.getTransactionType().name(),
+                            t.getAmount(),
+                            t.getStatus().name(),
+                            t.getCreatedAt() != null ? t.getCreatedAt().toString() : ""));
+                }
+                custHistJson.append("]");
+
+                String json = String.format(Locale.US,
+                        "{\"topAccounts\":%s,\"failedByReason\":%s,\"dailyByType\":%s,\"highVolumeAccounts\":%s,\"customerHistory\":%s}",
+                        topJson, failJson, dailyJson, highVolJson, custHistJson);
+                sendJsonResponse(exchange, 200, json);
+            } catch (SQLException e) {
+                logger.error("Reports query failed", e);
+                sendJsonResponse(exchange, 500, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
+            }
+        }
+    }
+
+    static class AuditFeedHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                handleCors(exchange);
+                return;
+            }
+
+            try (Connection conn = connectionManager.getConnection()) {
+                List<ReportingDAO.AuditedTransactionView> audits = reportingDAO.getRecentAuditedTransactions(conn, 25);
+                List<ReportingDAO.FailedTransactionView> recentFailures = reportingDAO.getRecentFailedTransactions(conn, 25);
+                List<ReportingDAO.ThreadStats> threadStats = reportingDAO.getThreadThroughputStats(conn);
+
+                StringBuilder auditJson = new StringBuilder("[");
+                for (int i = 0; i < audits.size(); i++) {
+                    var a = audits.get(i);
+                    if (i > 0) auditJson.append(",");
+                    auditJson.append(String.format(Locale.US,
+                            "{\"transactionId\":\"%s\",\"type\":\"%s\",\"amount\":%.2f,\"thread\":\"%s\"," +
+                            "\"durationMs\":%d,\"sourceBalanceAfter\":%s,\"destinationBalanceAfter\":%s}",
+                            escapeJson(a.transactionId()), a.transactionType(), a.amount(),
+                            escapeJson(a.executionThread()), a.durationMs(),
+                            a.sourceBalanceAfter() != null ? String.format(Locale.US, "%.2f", a.sourceBalanceAfter()) : "null",
+                            a.destinationBalanceAfter() != null ? String.format(Locale.US, "%.2f", a.destinationBalanceAfter()) : "null"));
+                }
+                auditJson.append("]");
+
+                StringBuilder failJson = new StringBuilder("[");
+                for (int i = 0; i < recentFailures.size(); i++) {
+                    var f = recentFailures.get(i);
+                    if (i > 0) failJson.append(",");
+                    failJson.append(String.format(Locale.US,
+                            "{\"failureId\":%d,\"transactionId\":\"%s\",\"errorCategory\":\"%s\",\"failureReason\":\"%s\",\"failedAt\":\"%s\"}",
+                            f.failureId(), escapeJson(f.transactionId()), escapeJson(f.errorCategory()),
+                            escapeJson(f.failureReason()), escapeJson(f.failedAt())));
+                }
+                failJson.append("]");
+
+                StringBuilder threadJson = new StringBuilder("[");
+                for (int i = 0; i < threadStats.size(); i++) {
+                    var t = threadStats.get(i);
+                    if (i > 0) threadJson.append(",");
+                    threadJson.append(String.format(Locale.US,
+                            "{\"thread\":\"%s\",\"count\":%d,\"avgMs\":%.3f,\"maxMs\":%d}",
+                            escapeJson(t.executionThread()), t.processedCount(), t.avgDurationMs(), t.maxDurationMs()));
+                }
+                threadJson.append("]");
+
+                sendJsonResponse(exchange, 200, String.format(Locale.US,
+                        "{\"audits\":%s,\"recentFailures\":%s,\"threadStats\":%s}",
+                        auditJson, failJson, threadJson));
+            } catch (SQLException e) {
+                logger.error("Audit feed failed", e);
+                sendJsonResponse(exchange, 500, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
+            }
+        }
+    }
+
     static class RaceHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
@@ -494,22 +695,35 @@ public class BankingTransactionEngineApplication {
             }
 
             ExecutorService pool = Executors.newFixedThreadPool(2);
-            String tx1 = "TXN-CONC-7000";
-            String tx2 = "TXN-CONC-5000";
+            CountDownLatch ready = new CountDownLatch(2);
+            CountDownLatch gate = new CountDownLatch(1);
+            String runTag = String.valueOf(System.nanoTime() % 1_000_000);
+            String tx1 = "TXN-CONC-7000-" + runTag;
+            String tx2 = "TXN-CONC-5000-" + runTag;
 
             TransactionRequest req1 = new TransactionRequest(tx1, "ACC_MANDATORY", null, BigDecimal.valueOf(7000), TransactionType.WITHDRAWAL);
             TransactionRequest req2 = new TransactionRequest(tx2, "ACC_MANDATORY", null, BigDecimal.valueOf(5000), TransactionType.WITHDRAWAL);
 
-            Future<TransactionResult> f1 = pool.submit(() -> engine.process(req1));
-            Future<TransactionResult> f2 = pool.submit(() -> engine.process(req2));
+            Future<TransactionResult> f1 = pool.submit(() -> {
+                ready.countDown();
+                gate.await();
+                return engine.process(req1);
+            });
+            Future<TransactionResult> f2 = pool.submit(() -> {
+                ready.countDown();
+                gate.await();
+                return engine.process(req2);
+            });
 
             TransactionResult r1;
             TransactionResult r2;
             try {
+                ready.await(3, TimeUnit.SECONDS);
+                gate.countDown();
                 r1 = f1.get(5, TimeUnit.SECONDS);
                 r2 = f2.get(5, TimeUnit.SECONDS);
             } catch (Exception e) {
-                sendJsonResponse(exchange, 500, "{\"error\":\"" + e.getMessage() + "\"}");
+                sendJsonResponse(exchange, 500, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
                 return;
             } finally {
                 pool.shutdown();
@@ -523,11 +737,23 @@ public class BankingTransactionEngineApplication {
             }
 
             String json = String.format(Locale.US,
-                    "{\"worker1Status\":\"%s\",\"worker2Status\":\"%s\",\"finalBalance\":%.2f}",
-                    r1.status().name(), r2.status().name(), finalBalance);
+                    "{\"tx1Id\":\"%s\",\"tx2Id\":\"%s\",\"worker1Status\":\"%s\",\"worker2Status\":\"%s\",\"finalBalance\":%.2f}",
+                    tx1, tx2, r1.status().name(), r2.status().name(), finalBalance);
 
             sendJsonResponse(exchange, 200, json);
         }
+    }
+
+    private static Map<String, String> parseQueryParams(String rawQuery) {
+        Map<String, String> map = new HashMap<>();
+        if (rawQuery == null || rawQuery.isBlank()) return map;
+        for (String pair : rawQuery.split("&")) {
+            String[] kv = pair.split("=", 2);
+            if (kv.length == 2) {
+                map.put(kv[0].trim(), java.net.URLDecoder.decode(kv[1].trim(), StandardCharsets.UTF_8));
+            }
+        }
+        return map;
     }
 
     private static Map<String, String> parseJson(String json) {

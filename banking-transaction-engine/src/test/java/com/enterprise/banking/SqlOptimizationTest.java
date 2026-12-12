@@ -85,11 +85,28 @@ class SqlOptimizationTest {
             assertTrue(fullPlan.contains("IDX_TXN_SOURCE_CREATED") || fullPlan.contains("IDX_TXN_DEST_CREATED"),
                     "EXPLAIN plan must show composite index usage, got:\n" + fullPlan);
 
-            // Verify all other reporting queries execute cleanly
+            // Verify all 5 mandatory PDF reports + operational audit/thread queries
             assertFalse(reportingDAO.getVolumeSummary(conn).isEmpty());
             assertFalse(reportingDAO.getRecentAuditedTransactions(conn, 25).isEmpty());
             assertFalse(reportingDAO.getThreadThroughputStats(conn).isEmpty());
             assertNotNull(reportingDAO.getFailureCategorySummary(conn));
+            assertNotNull(reportingDAO.getRecentFailedTransactions(conn, 10));
+
+            // Report 1: Top 10 accounts by transaction volume
+            var topAccounts = reportingDAO.getTopAccountsByVolume(conn, 10);
+            assertEquals(10, topAccounts.size());
+            // Report 2: Failed transactions grouped by reason
+            assertNotNull(reportingDAO.getFailedTransactionsGroupedByReason(conn));
+            // Report 3: Daily transaction amount by transaction type
+            assertFalse(reportingDAO.getDailyAmountByType(conn).isEmpty());
+            // Report 4: Accounts with more than N transactions
+            assertFalse(reportingDAO.getAccountsWithMoreThanNTxns(conn, 10).isEmpty());
+            // Report 5: Complete transaction history for a customer
+            assertFalse(reportingDAO.getCustomerTransactionHistory(conn, "CUST-BENCH", 25).isEmpty());
+
+            // Verify EXPLAIN plans for 3 important reporting queries
+            assertFalse(reportingDAO.explainQuery(conn, ReportingDAOImpl.SQL_TOP_ACCOUNTS_BY_VOLUME, 10).isEmpty());
+            assertFalse(reportingDAO.explainQuery(conn, ReportingDAOImpl.SQL_CUSTOMER_TRANSACTION_HISTORY, "CUST-BENCH", "CUST-BENCH", 25).isEmpty());
         }
     }
 }

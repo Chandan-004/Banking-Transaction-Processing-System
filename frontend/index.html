@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaCore Banking</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Crisp Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Custom Tactile Muted Stylesheet -->
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="min-h-screen bg-[#e8eef5] text-[#0f172a]">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobile-sidebar-backdrop" class="fixed inset-0 z-40 bg-slate-950/50 hidden lg:hidden"></div>
+
+  <div class="flex min-h-screen">
+
+    <!-- Deep Navy Commercial Bank Sidebar -->
+    <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-60 bg-[#0f172a] border-r border-[#1e293b] text-slate-200 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+      <div>
+        <!-- Brand Header -->
+        <div class="h-14 px-4 border-b border-[#1e293b] flex items-center justify-between">
+          <button type="button" data-view-target="home" class="view-switch-btn flex items-center gap-2.5 text-left">
+            <div class="w-8 h-8 rounded-lg bg-white text-[#0f172a] flex items-center justify-center shadow-sm">
+              <i data-lucide="landmark" class="w-4 h-4"></i>
+            </div>
+            <div class="leading-tight">
+              <div class="text-sm font-bold tracking-tight text-white">NovaCore</div>
+              <div class="text-[11px] text-slate-400 font-medium">Commercial Bank</div>
+            </div>
+          </button>
+          <button type="button" id="btn-close-sidebar" class="lg:hidden p-1 rounded-md text-slate-400 hover:bg-[#1e293b]" aria-label="Close menu">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Simple Navigation -->
+        <nav class="p-3 space-y-5" aria-label="Main Menu">
+          <div>
+            <div class="px-3 mb-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400">
+              Banking
+            </div>
+            <div class="space-y-1">
+              <button type="button" class="sidebar-link w-full text-left active view-switch-btn" data-view-target="home">
+                <i data-lucide="home" class="w-4 h-4"></i>
+                <span>Home &amp; Accounts</span>
+              </button>
+              <button type="button" class="sidebar-link w-full text-left view-switch-btn" data-view-target="transfer">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Send Money</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="px-3 mb-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400">
+              Client Checks
+            </div>
+            <div class="space-y-1">
+              <button type="button" class="sidebar-link w-full text-left view-switch-btn" data-view-target="safety">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+                <span>Safety Checks</span>
+              </button>
+              <button type="button" class="sidebar-link w-full text-left view-switch-btn" data-view-target="speed">
+                <i data-lucide="gauge" class="w-4 h-4"></i>
+                <span>Speed Test (50k)</span>
+              </button>
+              <button type="button" class="sidebar-link w-full text-left view-switch-btn" data-view-target="reports">
+                <i data-lucide="file-bar-chart-2" class="w-4 h-4"></i>
+                <span>Reports &amp; Audit</span>
+              </button>
+            </div>
+          </div>
+        </nav>
+      </div>
+
+      <!-- Bottom User & Engine Pill -->
+      <div class="p-3 border-t border-[#1e293b] space-y-2.5">
+        <div class="px-3 py-2 rounded-lg bg-[#162033] border border-[#24324c] flex items-center justify-between text-[11px] font-mono text-slate-300">
+          <span>Server Status</span>
+          <span class="font-semibold text-white">Port 8080</span>
+        </div>
+        <div class="flex items-center gap-2.5 px-2 py-1">
+          <div class="w-8 h-8 rounded-full bg-[#1d3557] border border-[#2e4a75] text-white text-xs font-bold flex items-center justify-center shrink-0">
+            AS
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-white truncate">Aarav Sharma</div>
+            <div class="text-[11px] text-slate-400 truncate">Primary Account</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 lg:pl-60 flex flex-col min-w-0">
+
+      <!-- Clean Top Header -->
+      <header class="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-sm border-b border-[#d5dfe9] px-5 sm:px-8 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" id="btn-open-sidebar" class="lg:hidden btn-tactile btn-tactile-neutral p-1.5" aria-label="Open menu">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <span id="current-view-title" class="text-sm font-semibold text-[#0f172a] truncate">Home &amp; Accounts</span>
+          <div id="live-backend-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-[#f1f5f9] text-[#475569] border border-[#d5dfe9]">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#92400e]"></span>
+            <span>Connecting...</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="btn-refresh-ledger" class="btn-tactile btn-tactile-neutral text-xs py-1.5 px-3">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-[#475569]"></i>
+            <span>Refresh</span>
+          </button>
+          <button type="button" data-view-target="transfer" class="view-switch-btn btn-tactile btn-tactile-primary text-xs py-1.5 px-3">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span>Send Money</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Focused View Area -->
+      <main class="w-full max-w-5xl mx-auto px-5 sm:px-8 py-7 flex-1">
+
+        <!-- VIEW 1: HOME & ACCOUNTS -->
+        <div id="view-home" data-view-panel="home" class="space-y-7">
+
+          <!-- Simple Welcome & Quick Balance Summary -->
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <h1 class="text-xl font-bold tracking-tight text-[#0f172a]">Welcome back, Aarav</h1>
+              <p class="text-xs text-[#64748b] mt-0.5">Manage accounts, send money, or verify banking safety in one click.</p>
+            </div>
+            <div class="bank-card px-4 py-2.5 flex items-center gap-4">
+              <span class="text-xs text-[#64748b]">Total Balance</span>
+              <span id="hero-total-balance" class="text-lg font-bold tabular-nums font-mono text-[#0f172a]">Rs. 2,03,500.00</span>
+            </div>
+          </div>
+
+          <!-- Guided Verification Checklist Strip (Easy Client Navigation) -->
+          <div class="bank-card p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[#0f172a]">Quick Client Checklist</span>
+              <span class="text-[11px] text-[#64748b]">Click any step to test</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <button type="button" data-view-target="transfer" class="view-switch-btn p-3 rounded-lg border border-[#d5dfe9] bg-[#f8fafc] hover:bg-white hover:border-[#c3d0de] text-left transition-colors flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-semibold text-[#0f172a]">1. Send Money</div>
+                  <div class="text-[11px] text-[#64748b]">Transfer or deposit</div>
+                </div>
+                <span id="step-badge-transfer" class="bank-badge bank-badge-neutral">Try</span>
+              </button>
+
+              <button type="button" data-view-target="safety" class="view-switch-btn p-3 rounded-lg border border-[#d5dfe9] bg-[#f8fafc] hover:bg-white hover:border-[#c3d0de] text-left transition-colors flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-semibold text-[#0f172a]">2. Safety Checks</div>
+                  <div class="text-[11px] text-[#64748b]">Double-spend &amp; rules</div>
+                </div>
+                <span id="step-badge-safety" class="bank-badge bank-badge-neutral">Verify</span>
+              </button>
+
+              <button type="button" data-view-target="speed" class="view-switch-btn p-3 rounded-lg border border-[#d5dfe9] bg-[#f8fafc] hover:bg-white hover:border-[#c3d0de] text-left transition-colors flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-semibold text-[#0f172a]">3. Speed Test</div>
+                  <div class="text-[11px] text-[#64748b]">50,000 transactions</div>
+                </div>
+                <span id="step-badge-speed" class="bank-badge bank-badge-neutral">Run</span>
+              </button>
+
+              <button type="button" data-view-target="reports" class="view-switch-btn p-3 rounded-lg border border-[#d5dfe9] bg-[#f8fafc] hover:bg-white hover:border-[#c3d0de] text-left transition-colors flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-semibold text-[#0f172a]">4. Reports</div>
+                  <div class="text-[11px] text-[#64748b]">Summaries &amp; audit</div>
+                </div>
+                <span id="step-badge-reports" class="bank-badge bank-badge-neutral">View</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Card + Accounts List -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Matte Account Card -->
+            <div class="lg:col-span-4 space-y-3">
+              <div class="virtual-debit-card p-6 text-white">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <div class="card-chip-brass" aria-hidden="true"></div>
+                    <span class="text-[10px] font-mono uppercase tracking-widest text-[#9aa1b0]">Titanium</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-white/10 text-emerald-300 border border-white/10">
+                    ACTIVE
+                  </span>
+                </div>
+
+                <div class="mt-7">
+                  <div class="text-[11px] uppercase tracking-wider text-[#9aa1b0]">Available Balance</div>
+                  <div id="card-account-balance" class="text-2xl font-bold font-mono tabular-nums text-white mt-1">
+                    Rs. 50,000.00
+                  </div>
+                </div>
+
+                <div class="mt-7 pt-4 border-t border-white/10 flex items-end justify-between">
+                  <div>
+                    <div class="text-[10px] font-mono uppercase text-[#9aa1b0]">Owner</div>
+                    <div id="card-holder-name" class="text-xs font-semibold tracking-wide text-white mt-0.5">
+                      AARAV SHARMA
+                    </div>
+                  </div>
+                  <div class="text-right">
+                    <div class="text-[10px] font-mono uppercase text-[#9aa1b0]">Account</div>
+                    <div id="card-account-id" class="text-xs font-mono font-semibold text-white mt-0.5">
+                      ACC1001
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" data-view-target="transfer" class="view-switch-btn w-full btn-tactile btn-tactile-primary py-2.5 text-xs font-semibold">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                <span>Send Money From Selected Card</span>
+              </button>
+            </div>
+
+            <!-- Accounts List -->
+            <div class="lg:col-span-8 bank-card overflow-hidden">
+              <div class="px-5 py-4 border-b border-[#d5dfe9] flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-bold text-[#0f172a]">Your Accounts</h2>
+                  <p class="text-[11px] text-[#64748b]">Select an account to view its card or send money.</p>
+                </div>
+                <span class="text-[11px] font-mono text-[#64748b]">5 Accounts</span>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-[#d5dfe9] bg-[#f8fafc] text-[10px] font-mono uppercase tracking-wider text-[#64748b]">
+                      <th class="py-2.5 px-3">Account</th>
+                      <th class="py-2.5 px-3">Owner</th>
+                      <th class="py-2.5 px-3 text-right">Balance</th>
+                      <th class="py-2.5 px-3 text-center">Status</th>
+                      <th class="py-2.5 px-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="accounts-tbody" class="divide-y divide-[#f1f5f9] tabular-nums">
+                    <!-- Populated by app.js -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 2: SEND MONEY & RECENT ACTIVITY -->
+        <div id="view-transfer" data-view-panel="transfer" class="hidden space-y-6">
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-[#0f172a]">Send or Manage Money</h1>
+            <p class="text-xs text-[#64748b] mt-0.5">Balances update immediately and cannot go below zero.</p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Simple Payment Form -->
+            <div id="transfer-portal" class="lg:col-span-7 bank-card p-6 space-y-5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#f1f5f9]">
+                <span class="text-sm font-bold text-[#0f172a]">Payment Details</span>
+                <div class="segmented-nav">
+                  <button type="button" class="segmented-tab op-tab active" data-op="TRANSFER">Transfer</button>
+                  <button type="button" class="segmented-tab op-tab" data-op="DEPOSIT">Add Funds</button>
+                  <button type="button" class="segmented-tab op-tab" data-op="WITHDRAWAL">Withdraw</button>
+                </div>
+              </div>
+
+              <!-- Quick Payees -->
+              <div class="space-y-2">
+                <label class="text-xs font-medium text-[#475569]">Quick Recipients</label>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" class="payee-pill active" data-payee="ACC1002">
+                    <span class="w-6 h-6 rounded-full bg-[#f1f5f9] text-[#0f172a] text-[10px] font-bold flex items-center justify-center">PV</span>
+                    <span class="text-xs font-medium text-[#0f172a]">Priya Verma</span>
+                  </button>
+                  <button type="button" class="payee-pill" data-payee="ACC1003">
+                    <span class="w-6 h-6 rounded-full bg-[#f1f5f9] text-[#0f172a] text-[10px] font-bold flex items-center justify-center">VM</span>
+                    <span class="text-xs font-medium text-[#0f172a]">Vikram Mehta</span>
+                  </button>
+                  <button type="button" class="payee-pill" data-payee="ACC_MANDATORY">
+                    <span class="w-6 h-6 rounded-full bg-[#f1f5f9] text-[#0f172a] text-[10px] font-bold flex items-center justify-center">BM</span>
+                    <span class="text-xs font-medium text-[#0f172a]">Test Vault</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <label for="wire-source" class="text-xs font-medium text-[#475569]">From Account</label>
+                    <span id="source-available-balance" class="text-[11px] font-mono tabular-nums text-[#64748b]">Rs. 50,000.00</span>
+                  </div>
+                  <select id="wire-source" class="bank-input font-medium"></select>
+                </div>
+
+                <div id="container-wire-target" class="space-y-1.5">
+                  <label for="wire-target" class="text-xs font-medium text-[#475569]">To Account</label>
+                  <select id="wire-target" class="bank-input font-medium"></select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                  <label for="wire-amount" class="text-xs font-medium text-[#475569]">Amount (Rs.)</label>
+                  <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs text-[#64748b]">Rs.</span>
+                    <input type="number" id="wire-amount" value="500.00" step="0.01" class="bank-input pl-9 font-mono font-semibold tabular-nums" />
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <label for="wire-memo" class="text-xs font-medium text-[#475569]">Note (Optional)</label>
+                  <input type="text" id="wire-memo" placeholder="Monthly payment" class="bank-input" />
+                </div>
+              </div>
+
+              <button type="button" id="btn-send-transfer" class="w-full btn-tactile btn-tactile-primary py-2.5 text-sm font-semibold">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Send Money Now</span>
+              </button>
+
+              <!-- Collapsible Advanced Reference ID -->
+              <details class="pt-3 border-t border-[#f1f5f9]">
+                <summary class="text-xs font-medium text-[#64748b] cursor-pointer hover:text-[#0f172a] select-none">
+                  Advanced: Payment Reference ID &amp; Duplicate Check
+                </summary>
+                <div class="mt-3 space-y-2">
+                  <div class="flex gap-2">
+                    <input type="text" id="wire-tx-id" class="bank-input font-mono text-xs" />
+                    <button type="button" id="btn-generate-txid" class="btn-tactile btn-tactile-neutral px-3 text-xs shrink-0">
+                      New ID
+                    </button>
+                  </div>
+                  <button type="button" id="btn-test-dupe" class="btn-tactile btn-tactile-subtle text-xs py-1.5 px-3">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span>Reuse Last Payment ID (Test Duplicate Block)</span>
+                  </button>
+                </div>
+              </details>
+            </div>
+
+            <!-- Simple Activity List -->
+            <div id="ledger-feed" class="lg:col-span-5 bank-card overflow-hidden">
+              <div class="px-5 py-4 border-b border-[#d5dfe9] flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-bold text-[#0f172a]">Recent Activity</h2>
+                  <p class="text-[11px] text-[#64748b]">Updates right after each action.</p>
+                </div>
+                <span class="bank-badge bank-badge-neutral font-mono">LIVE</span>
+              </div>
+
+              <div id="transactions-history-list" class="divide-y divide-[#f1f5f9] max-h-[460px] overflow-y-auto">
+                <!-- Populated by app.js -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 3: SAFETY CHECKS (1-CLICK CLIENT VERIFICATION) -->
+        <div id="view-safety" data-view-panel="safety" class="hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="text-xl font-bold tracking-tight text-[#0f172a]">Safety &amp; Protection Checks</h1>
+              <p class="text-xs text-[#64748b] mt-0.5">Verify that invalid, duplicate, or simultaneous payments are blocked safely.</p>
+            </div>
+            <button type="button" id="btn-run-all-safety" class="btn-tactile btn-tactile-primary py-2 px-4 text-xs font-semibold shrink-0">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              <span>Run All 6 Safety Checks</span>
+            </button>
+          </div>
+
+          <!-- Check 1: Prevent Double Spending (Mandatory Race Test) -->
+          <section id="concurrency-lab" class="bank-card p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#f1f5f9]">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-bold text-[#0f172a]">1. Double-Spend Protection (Simultaneous Withdrawals)</span>
+                  <span id="race-pass-pill" class="bank-badge bank-badge-neutral">Not run</span>
+                </div>
+                <p class="text-xs text-[#475569] mt-1">
+                  Starts with Rs. 10,000 and fires Rs. 7,000 + Rs. 5,000 at the exact same moment. Only one may succeed.
+                </p>
+              </div>
+              <button type="button" id="btn-run-race" class="btn-tactile btn-tactile-neutral py-2 px-4 text-xs font-semibold shrink-0">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                <span>Run Check</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="p-4 rounded-lg bg-[#f8fafc] border border-[#d5dfe9]">
+                <div class="text-[11px] font-medium text-[#64748b]">Payment 1</div>
+                <div class="text-sm font-semibold text-[#0f172a] mt-1 tabular-nums">Withdraw Rs. 7,000.00</div>
+                <div id="race-worker1-result" class="mt-2 text-xs font-mono text-[#64748b]">Waiting to run</div>
+              </div>
+              <div class="p-4 rounded-lg bg-[#f8fafc] border border-[#d5dfe9]">
+                <div class="text-[11px] font-medium text-[#64748b]">Payment 2 (Same Time)</div>
+                <div class="text-sm font-semibold text-[#0f172a] mt-1 tabular-nums">Withdraw Rs. 5,000.00</div>
+                <div id="race-worker2-result" class="mt-2 text-xs font-mono text-[#64748b]">Waiting to run</div>
+              </div>
+            </div>
+
+            <div id="race-summary-banner" class="hidden p-3.5 rounded-lg border border-[#cde4d7] bg-[#eef7f2] text-xs font-mono text-[#1b5e3c]"></div>
+          </section>
+
+          <!-- Check 2: Duplicate Payment Guard -->
+          <div class="bank-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-[#0f172a]">2. Duplicate Charge Protection</span>
+                <span id="dupe-pass-pill" class="bank-badge bank-badge-neutral">Not run</span>
+              </div>
+              <p id="dupe-result-note" class="text-xs text-[#475569] mt-1">
+                Sends one payment and immediately tries the same ID again. Second attempt must be blocked.
+              </p>
+            </div>
+            <button type="button" id="btn-test-dupe-auto" class="btn-tactile btn-tactile-neutral py-2 px-4 text-xs font-semibold shrink-0">
+              <i data-lucide="copy-check" class="w-3.5 h-3.5"></i>
+              <span>Run Check</span>
+            </button>
+          </div>
+
+          <!-- Checks 3-6: Simple Edge Case Validation Checklist -->
+          <div class="bank-card overflow-hidden">
+            <div class="px-5 py-4 border-b border-[#d5dfe9]">
+              <h2 class="text-sm font-bold text-[#0f172a]">3. Automatic Rejection Rules</h2>
+              <p class="text-[11px] text-[#64748b]">Each check sends an invalid request and verifies that the system safely blocks it.</p>
+            </div>
+
+            <div class="divide-y divide-[#f1f5f9]">
+              <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-semibold text-[#0f172a]">Block Negative Amount (-Rs. 500)</div>
+                  <div id="edge-note-invalid-amt" class="text-[11px] text-[#64748b]">Checks that negative withdrawals are declined.</div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <span id="edge-badge-invalid-amt" class="bank-badge bank-badge-neutral">Not run</span>
+                  <button type="button" id="btn-edge-invalid-amt" class="btn-tactile btn-tactile-neutral text-xs py-1.5 px-3">Run Check</button>
+                </div>
+              </div>
+
+              <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-semibold text-[#0f172a]">Block Unknown Account (ACC_404)</div>
+                  <div id="edge-note-missing-acc" class="text-[11px] text-[#64748b]">Checks that non-existent accounts are declined.</div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <span id="edge-badge-missing-acc" class="bank-badge bank-badge-neutral">Not run</span>
+                  <button type="button" id="btn-edge-missing-acc" class="btn-tactile btn-tactile-neutral text-xs py-1.5 px-3">Run Check</button>
+                </div>
+              </div>
+
+              <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-semibold text-[#0f172a]">Block Frozen Account (ACC9999)</div>
+                  <div id="edge-note-inactive-acc" class="text-[11px] text-[#64748b]">Checks that suspended accounts cannot transact.</div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <span id="edge-badge-inactive-acc" class="bank-badge bank-badge-neutral">Not run</span>
+                  <button type="button" id="btn-edge-inactive-acc" class="btn-tactile btn-tactile-neutral text-xs py-1.5 px-3">Run Check</button>
+                </div>
+              </div>
+
+              <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-semibold text-[#0f172a]">Block Overdraft (Rs. 9,99,999)</div>
+                  <div id="edge-note-insufficient" class="text-[11px] text-[#64748b]">Checks that spending more than your balance is declined.</div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <span id="edge-badge-insufficient" class="bank-badge bank-badge-neutral">Not run</span>
+                  <button type="button" id="btn-edge-insufficient" class="btn-tactile btn-tactile-neutral text-xs py-1.5 px-3">Run Check</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 4: SPEED & 50,000 PAYMENT TEST -->
+        <div id="view-speed" data-view-panel="speed" class="hidden space-y-6">
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-[#0f172a]">Speed &amp; Scale Test</h1>
+            <p class="text-xs text-[#64748b] mt-0.5">Measure how many payments per second the system handles while keeping balances accurate.</p>
+          </div>
+
+          <section id="load-engine" class="bank-card p-6 space-y-5">
+            <!-- Simple 1-Click Preset Actions -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#f1f5f9]">
+              <div>
+                <h2 class="text-sm font-bold text-[#0f172a]">Choose a Speed Test</h2>
+                <p class="text-[11px] text-[#64748b]">Full suite tests 50,000 payments across 1, 5, 10, and 20 parallel workers.</p>
+              </div>
+              <div class="flex flex-wrap gap-2.5">
+                <button type="button" id="btn-quick-bench" class="btn-tactile btn-tactile-neutral py-2 px-3.5 text-xs font-semibold">
+                  <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                  <span>Quick Test (1,000)</span>
+                </button>
+                <button type="button" id="btn-run-suite" class="btn-tactile btn-tactile-primary py-2 px-4 text-xs font-semibold">
+                  <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i>
+                  <span>Run Full 50k Suite (1/5/10/20)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Custom Controls (Clean & Compact) -->
+            <details class="bg-[#f8fafc] border border-[#d5dfe9] rounded-lg px-4 py-3">
+              <summary class="text-xs font-medium text-[#475569] cursor-pointer select-none hover:text-[#0f172a]">
+                Custom Settings (Workers &amp; Batch Size)
+              </summary>
+              <div class="mt-3 flex flex-wrap items-end gap-3">
+                <div>
+                  <label for="bench-workers" class="block text-[10px] font-mono uppercase text-[#64748b] mb-1">Workers</label>
+                  <select id="bench-workers" class="bank-input py-1.5 text-xs font-mono w-32">
+                    <option value="1">1 Worker</option>
+                    <option value="5" selected>5 Workers</option>
+                    <option value="10">10 Workers</option>
+                    <option value="20">20 Workers</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="bench-batch" class="block text-[10px] font-mono uppercase text-[#64748b] mb-1">Payments</label>
+                  <select id="bench-batch" class="bank-input py-1.5 text-xs font-mono w-36">
+                    <option value="100">100</option>
+                    <option value="1000">1,000</option>
+                    <option value="10000">10,000</option>
+                    <option value="50000" selected>50,000</option>
+                  </select>
+                </div>
+                <button type="button" id="btn-run-benchmark" class="btn-tactile btn-tactile-neutral py-2 px-3.5 text-xs font-semibold">
+                  <span>Run Custom Test</span>
+                </button>
+              </div>
+            </details>
+
+            <!-- Live Progress & Speed Meter -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span id="bench-progress-label" class="font-medium text-[#475569]">Ready to test</span>
+                <span id="bench-tps-value" class="font-mono font-bold tabular-nums text-[#0f172a]">0 TPS</span>
+              </div>
+              <div class="w-full h-2 bg-[#f1f5f9] rounded-full overflow-hidden border border-[#d5dfe9]">
+                <div id="bench-progress-bar" class="h-full bg-[#13294b] w-0 transition-all duration-200"></div>
+              </div>
+            </div>
+
+            <!-- Worker Nodes -->
+            <div>
+              <div class="text-[11px] font-medium text-[#64748b] mb-2">Active Workers</div>
+              <div id="worker-nodes-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5"></div>
+            </div>
+
+            <!-- 1/5/10/20 Comparison Table -->
+            <div id="suite-results-container" class="hidden pt-4 border-t border-[#f1f5f9] space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-[#0f172a]">Scaling Comparison Results</span>
+                <span class="bank-badge bank-badge-success">Balance Verified</span>
+              </div>
+
+              <div class="overflow-x-auto border border-[#d5dfe9] rounded-lg">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-[#d5dfe9] bg-[#f8fafc] text-[10px] font-mono text-[#64748b]">
+                      <th class="py-2.5 px-3">WORKERS</th>
+                      <th class="py-2.5 px-3 text-right">TOTAL</th>
+                      <th class="py-2.5 px-3 text-right">SUCCESS</th>
+                      <th class="py-2.5 px-3 text-right">BLOCKED</th>
+                      <th class="py-2.5 px-3 text-right">TIME (MS)</th>
+                      <th class="py-2.5 px-3 text-right">SPEED (TPS)</th>
+                      <th class="py-2.5 px-3 text-right">P95 / P99</th>
+                      <th class="py-2.5 px-3 text-center">CHECK</th>
+                    </tr>
+                  </thead>
+                  <tbody id="suite-results-tbody" class="divide-y divide-[#f1f5f9] text-xs font-mono tabular-nums"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- VIEW 5: REPORTS & AUDIT DETAILS -->
+        <div id="view-reports" data-view-panel="reports" class="hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="text-xl font-bold tracking-tight text-[#0f172a]">Account Reports &amp; History</h1>
+              <p class="text-xs text-[#64748b] mt-0.5">Live summaries generated directly from the database.</p>
+            </div>
+            <button type="button" id="btn-load-reports" class="btn-tactile btn-tactile-primary text-xs py-2 px-4 font-semibold shrink-0">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Refresh Reports</span>
+            </button>
+          </div>
+
+          <!-- Plain-Language Reports Card -->
+          <section id="sql-optimization" class="bank-card p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="segmented-nav overflow-x-auto">
+                <button type="button" class="segmented-tab report-tab active" data-report="topAccounts">Top Accounts</button>
+                <button type="button" class="segmented-tab report-tab" data-report="failedByReason">Blocked Reasons</button>
+                <button type="button" class="segmented-tab report-tab" data-report="dailyByType">Daily Summary</button>
+                <button type="button" class="segmented-tab report-tab" data-report="highVolumeAccounts">Active Accounts</button>
+                <button type="button" class="segmented-tab report-tab" data-report="customerHistory">Customer History</button>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <label class="text-[11px] text-[#475569] flex items-center gap-1.5">
+                  <span>Min Txns</span>
+                  <input id="report-min-txns" type="number" value="1" min="0" class="bank-input w-14 py-1 px-2 text-xs font-mono" />
+                </label>
+                <select id="report-customer-id" class="bank-input py-1 px-2 text-xs w-36">
+                  <option value="CUST-1">Aarav Sharma</option>
+                  <option value="CUST-2">Priya Verma</option>
+                  <option value="CUST-3">Vikram Mehta</option>
+                  <option value="CUST-4">Benchmark Vault</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="report-table-container" class="overflow-x-auto border border-[#d5dfe9] rounded-lg">
+              <table class="w-full text-left border-collapse">
+                <thead id="report-thead" class="border-b border-[#d5dfe9] bg-[#f8fafc] text-[10px] font-mono text-[#64748b]"></thead>
+                <tbody id="report-tbody" class="divide-y divide-[#f1f5f9] text-xs font-mono tabular-nums">
+                  <tr><td class="p-4 text-[#64748b]">Loading reports...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Collapsible Technical Inspection (SQL EXPLAIN, DB Audit, MDC Logs) -->
+          <details class="bank-card p-5 space-y-4">
+            <summary class="text-sm font-bold text-[#0f172a] cursor-pointer select-none">
+              Technical Inspection (SQL Query Speed, Audit Tables &amp; Server Logs)
+            </summary>
+
+            <!-- SQL Optimization Timings -->
+            <div class="pt-4 border-t border-[#f1f5f9] space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-[#0f172a]">SQL Query Speed &amp; EXPLAIN Plans</span>
+                <button type="button" id="btn-inspect-sql" class="btn-tactile btn-tactile-neutral py-1.5 px-3 text-xs">
+                  <span>Inspect Query Plans</span>
+                </button>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="p-3 rounded-lg bg-[#f8fafc] border border-[#d5dfe9]">
+                  <div class="text-[10px] font-mono text-[#64748b]">UNOPTIMIZED (OR SCAN)</div>
+                  <div id="sql-unopt-ms" class="text-base font-bold font-mono tabular-nums text-[#992b28] mt-0.5">Pending run</div>
+                </div>
+                <div class="p-3 rounded-lg bg-[#f8fafc] border border-[#d5dfe9]">
+                  <div class="text-[10px] font-mono text-[#64748b]">OPTIMIZED (UNION ALL)</div>
+                  <div id="sql-opt-ms" class="text-base font-bold font-mono tabular-nums text-[#1b5e3c] mt-0.5">Pending run</div>
+                </div>
+                <div class="p-3 rounded-lg bg-[#f8fafc] border border-[#d5dfe9]">
+                  <div class="text-[10px] font-mono text-[#64748b]">SCHEMA INDEXES</div>
+                  <div class="text-base font-bold font-mono text-[#0f172a] mt-0.5">10 Indexes</div>
+                </div>
+              </div>
+              <div id="sql-explain-output" class="hidden p-3.5 rounded-lg bg-[#0f172a] text-[#e4e7ec] text-[11px] font-mono space-y-1.5 overflow-x-auto border border-[#1e293b]"></div>
+            </div>
+
+            <!-- DB Audit Trail -->
+            <section id="audit-trail" class="pt-4 border-t border-[#f1f5f9] space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-[#0f172a]">Audit Trail &amp; Declined Transactions</span>
+                <button type="button" id="btn-refresh-audit" class="btn-tactile btn-tactile-neutral text-xs py-1 px-3">
+                  <span>Refresh Audit Rows</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="overflow-x-auto border border-[#d5dfe9] rounded-lg max-h-56 overflow-y-auto">
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="border-b border-[#d5dfe9] bg-[#f8fafc] text-[10px] font-mono text-[#64748b]">
+                        <th class="py-2 px-3">TXN ID</th>
+                        <th class="py-2 px-3">TYPE</th>
+                        <th class="py-2 px-3">AMOUNT</th>
+                        <th class="py-2 px-3">THREAD</th>
+                        <th class="py-2 px-3">MS</th>
+                      </tr>
+                    </thead>
+                    <tbody id="audit-rows-tbody" class="divide-y divide-[#f1f5f9] text-[11px] font-mono tabular-nums"></tbody>
+                  </table>
+                </div>
+
+                <div class="overflow-x-auto border border-[#d5dfe9] rounded-lg max-h-56 overflow-y-auto">
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="border-b border-[#d5dfe9] bg-[#f8fafc] text-[10px] font-mono text-[#64748b]">
+                        <th class="py-2 px-3">TXN ID</th>
+                        <th class="py-2 px-3">CATEGORY</th>
+                        <th class="py-2 px-3">REASON</th>
+                      </tr>
+                    </thead>
+                    <tbody id="failure-rows-tbody" class="divide-y divide-[#f1f5f9] text-[11px] font-mono"></tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <!-- System Console Logs -->
+            <div id="console-logs" class="pt-4 border-t border-[#f1f5f9] space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-[#0f172a]">Live Server Event Log</span>
+                <button type="button" id="btn-clear-console" class="btn-tactile btn-tactile-neutral text-xs py-1 px-2.5">
+                  <span>Clear</span>
+                </button>
+              </div>
+              <div class="console-window">
+                <div id="console-log-stream" class="p-3.5 space-y-1 h-44 overflow-y-auto text-xs font-mono"></div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+      </main>
+
+      <!-- Minimal Footer -->
+      <footer class="border-t border-[#d5dfe9] py-4 px-5 sm:px-8 bg-[#f8fafc] text-xs text-[#64748b]">
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>NovaCore Banking</span>
+          <span class="font-mono text-[11px]">Core Java 21 Engine (Port 8080)</span>
+        </div>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="bank-toast" class="hidden"></div>
+
+  <!-- Interactive Client Script -->
+  <script src="js/app.js"></script>
+</body>
+</html>

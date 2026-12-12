@@ -1,0 +1,354 @@
+﻿/* NovaCore Commercial Banking : Real Bank Slate & Navy Palette */
+/* Strict rules: zero em dashes, zero AI gradients, tactile controls */
+
+:root {
+  --bg-canvas: #e8eef5;
+  --bg-sidebar: #0f172a;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+  --border-hairline: #d5dfe9;
+  --border-strong: #c3d0de;
+  --accent-navy: #13294b;
+  --accent-navy-hover: #1b3b6b;
+  --status-success-bg: #ecfdf3;
+  --status-success-ink: #166534;
+  --status-success-border: #bbf7d0;
+  --status-warn-bg: #fffbeb;
+  --status-warn-ink: #92400e;
+  --status-warn-border: #fde68a;
+  --status-danger-bg: #fef2f2;
+  --status-danger-ink: #991b1b;
+  --status-danger-border: #fecaca;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+section[id] {
+  scroll-margin-top: 84px;
+}
+
+/* Crisp elevated white bank cards over cool slate canvas */
+.bank-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.bank-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+/* Deep navy bank sidebar navigation links */
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #cbd5e1;
+  border: 1px solid transparent;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  white-space: nowrap;
+}
+
+.sidebar-link svg {
+  color: #94a3b8;
+  transition: color 0.14s ease;
+}
+
+.sidebar-link:hover {
+  background-color: #1e293b;
+  color: #ffffff;
+}
+
+.sidebar-link:hover svg {
+  color: #ffffff;
+}
+
+.sidebar-link.active {
+  background-color: #1d3557;
+  color: #ffffff;
+  font-weight: 600;
+  border-color: #2e4a75;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-link.active svg {
+  color: #93c5fd;
+}
+
+/* Flat architectural deep-navy corporate card (zero gradients) */
+.virtual-debit-card {
+  background-color: #101b2e;
+  border: 1px solid #273957;
+  border-radius: 14px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.virtual-debit-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.card-chip-brass {
+  width: 34px;
+  height: 24px;
+  border-radius: 5px;
+  background-color: #d0b277;
+  border: 1px solid #b09154;
+  position: relative;
+}
+
+.card-chip-brass::after {
+  content: "";
+  position: absolute;
+  inset: 4px 6px;
+  border: 1px solid rgba(16, 27, 46, 0.35);
+  border-radius: 2px;
+}
+
+/* Notion + macOS inspired tactile buttons in commercial bank tones */
+.btn-tactile {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 500;
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease, box-shadow 0.12s ease;
+}
+
+.btn-tactile-primary {
+  background-color: var(--accent-navy);
+  color: #ffffff;
+  border: 1px solid #0c1c36;
+  box-shadow: 0 1px 0 #091529, inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.btn-tactile-primary:hover {
+  background-color: var(--accent-navy-hover);
+}
+
+.btn-tactile-primary:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.btn-tactile-neutral {
+  background-color: #ffffff;
+  color: var(--ink-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 0 #cbd5e1, inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.btn-tactile-neutral:hover {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.btn-tactile-neutral:active {
+  transform: translateY(1px);
+  box-shadow: none;
+  background-color: #f1f5f9;
+}
+
+.btn-tactile-subtle {
+  background-color: var(--bg-subtle);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 1px 0 #d5dfe9;
+}
+
+.btn-tactile-subtle:hover {
+  background-color: #e2e8f0;
+  border-color: var(--border-strong);
+}
+
+.btn-tactile-subtle:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* Segmented macOS tab control */
+.segmented-nav {
+  background-color: var(--bg-subtle);
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid var(--border-hairline);
+  display: inline-flex;
+  gap: 3px;
+}
+
+.segmented-tab {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  border-radius: 7px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.segmented-tab:hover {
+  color: var(--ink-primary);
+}
+
+.segmented-tab.active {
+  background-color: #ffffff;
+  color: var(--accent-navy);
+  font-weight: 600;
+  border-color: var(--border-hairline);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+/* Quick payee contact pills */
+.payee-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px 5px 5px;
+  background-color: #ffffff;
+  border: 1px solid var(--border-hairline);
+  border-radius: 9999px;
+  cursor: pointer;
+  box-shadow: 0 1px 0 #d5dfe9;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.08s ease;
+}
+
+.payee-pill:hover {
+  border-color: var(--border-strong);
+  background-color: #f8fafc;
+}
+
+.payee-pill:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.payee-pill.active {
+  background-color: var(--accent-navy);
+  color: #ffffff;
+  border-color: var(--accent-navy);
+  box-shadow: none;
+}
+
+.payee-pill.active span {
+  color: #ffffff;
+}
+
+/* Crisp banking inputs */
+.bank-input {
+  width: 100%;
+  background-color: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 13px;
+  color: var(--ink-primary);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bank-input:focus {
+  outline: none;
+  border-color: var(--accent-navy);
+  box-shadow: 0 0 0 3px rgba(19, 41, 75, 0.1);
+}
+
+/* Muted semantic badges */
+.bank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.bank-badge-success {
+  background-color: var(--status-success-bg);
+  color: var(--status-success-ink);
+  border-color: var(--status-success-border);
+}
+
+.bank-badge-warn {
+  background-color: var(--status-warn-bg);
+  color: var(--status-warn-ink);
+  border-color: var(--status-warn-border);
+}
+
+.bank-badge-danger {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-ink);
+  border-color: var(--status-danger-border);
+}
+
+.bank-badge-neutral {
+  background-color: var(--bg-subtle);
+  color: var(--ink-secondary);
+  border-color: var(--border-hairline);
+}
+
+/* Monospace Log Console */
+.console-window {
+  background-color: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  overflow: hidden;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c3d0de;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
