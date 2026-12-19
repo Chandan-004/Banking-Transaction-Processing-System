@@ -1,29 +1,16 @@
-<p align="center">
-  <img src="documentation/assets/novacore-logo.svg" width="96" height="96" alt="NovaCore Logo" />
-</p>
+# NovaCore Banking Engine
 
-<h1 align="center">NovaCore Banking Engine</h1>
+![NovaCore Logo](documentation/assets/novacore-logo.png)
 
-<p align="center">
-  <b>Thread-safe Core Java 21 banking engine and clean Tailwind web portal, zero Spring Boot.</b>
-</p>
+**A thread-safe Core Java 21 banking engine and clean Tailwind web portal, zero Spring Boot.**
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Java-21%20LTS-0F172A?style=flat-square&logo=openjdk&logoColor=white" alt="Java 21 LTS" />
-  <img src="https://img.shields.io/badge/JDBC-HikariCP-1D3557?style=flat-square" alt="Plain JDBC + HikariCP" />
-  <img src="https://img.shields.io/badge/Frontend-Tailwind%20CSS-0F172A?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
-  <img src="https://img.shields.io/badge/Database-H2%20%2F%20MySQL%208-1E293B?style=flat-square" alt="H2 and MySQL" />
-  <img src="https://img.shields.io/badge/Tests-42%20Passing-166534?style=flat-square" alt="42 Tests Passing" />
-</p>
+![Java 21 LTS](https://img.shields.io/badge/Java-21%20LTS-0F172A?style=flat-square&logo=openjdk&logoColor=white)
+![JDBC HikariCP](https://img.shields.io/badge/JDBC-HikariCP-1D3557?style=flat-square)
+![Tailwind CSS](https://img.shields.io/badge/Frontend-Tailwind%20CSS-0F172A?style=flat-square&logo=tailwindcss&logoColor=white)
+![H2 and MySQL](https://img.shields.io/badge/Database-H2%20%2F%20MySQL%208-1E293B?style=flat-square)
+![42 Tests Passing](https://img.shields.io/badge/Tests-42%20Passing-166534?style=flat-square)
 
-<p align="center">
-  <a href="#start-the-project">Start Locally</a> ·
-  <a href="#frontend-preview">Preview</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#examples">Examples</a> ·
-  <a href="#api-endpoints">API</a> ·
-  <a href="#project-layout--documentation">Docs</a>
-</p>
+[Start Locally](#start-the-project) · [Frontend Preview](#frontend-preview) · [50k Benchmark](#50000-transaction-benchmark-preview) · [Features](#features) · [Examples](#examples) · [API](#api-endpoints)
 
 ---
 
@@ -31,9 +18,7 @@
 
 It runs out of the box with an embedded **H2** database (or **MySQL 8.0+** locally) and lets anyone send transfers, run 1-click safety checks, inspect SQL `EXPLAIN` plans, and benchmark **50,000 transactions** right from `http://localhost:3000`.
 
-<p align="center">
-  <img src="documentation/assets/novacore-ui-preview.png" alt="NovaCore Web Portal Preview" width="900" />
-</p>
+![NovaCore Web Portal Preview](documentation/assets/novacore-ui-preview.png)
 
 ---
 
@@ -101,9 +86,7 @@ cd banking-transaction-engine
 java -cp "target/classes;target/lib/*" com.enterprise.banking.benchmark.ThroughputBenchmarkRunner 50000
 ```
 
-<p align="center">
-  <img src="documentation/assets/benchmark-cli.svg" alt="50k Benchmark CLI Preview" width="860" />
-</p>
+![50k Benchmark CLI Preview](documentation/assets/benchmark-cli.png)
 
 ---
 
